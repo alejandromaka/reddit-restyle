@@ -54,6 +54,14 @@ describe('scoreOf', () => {
     expect(scoreOf('photo_person', poster, NOW).percent).toBeLessThan(30);
   });
 
+  it('hides its posts and comments: at least 60%, however person-like the rest', () => {
+    const { percent, reasons } = scoreOf('someone', { ...person, hidden: true }, NOW);
+    expect(percent).toBe(60);
+    expect(reasons.at(-1)).toEqual({ text: 'Hides its posts and comments from its profile', toward: 'bot' });
+    expect(scoreOf('Late_Ad_4521', { ...farm, hidden: true }, NOW).percent).toBe(99);
+    expect(scoreOf('someone', { ...person, hidden: null }, NOW).percent).toBeLessThan(5);
+  });
+
   it('suspended, gone, and reddit’s own bot', () => {
     expect(scoreOf('x', { ...person, suspended: true }, NOW).percent).toBe(90);
     expect(scoreOf('x', 'gone', NOW).percent).toBe(80);
@@ -90,31 +98,34 @@ describe('readAccount', () => {
 });
 
 const t2 = (name: string) => JSON.stringify({ kind: 't2', data: { name, created_utc: NOW, link_karma: 1, comment_karma: 1 } });
+const listing = (count: number) => JSON.stringify({ kind: 'Listing', data: { children: Array.from({ length: count }, () => ({ kind: 't1', data: {} })) } });
+// about.json: their account; /user/name.json: what their profile lists
+const reddit = async (url: string) => new Response(url.includes('/about.json') ? t2(url.split('/')[2]!) : listing(1));
+const abouts = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.filter(([url]) => String(url).includes('/about.json')).length;
 
 describe('lookUp', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     localStorage.clear();
     forget();
-    fetchMock = vi.fn(async (url: string) => new Response(t2(url.split('/')[2]!)));
+    fetchMock = vi.fn(reddit);
     vi.stubGlobal('fetch', fetchMock);
   });
 
   it('asks once per author, however many ask, and keeps it on the device', async () => {
     await Promise.all([lookUp('someone'), lookUp('someone'), lookUp('Someone')]);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0]![0]).toBe('/user/someone/about.json?raw_json=1');
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/user/someone/about.json?raw_json=1', '/user/someone.json?limit=1&raw_json=1']);
     forget();  // a new page: from localStorage
-    expect(known('someone')).toMatchObject({ postKarma: 1 });
+    expect(known('someone')).toMatchObject({ postKarma: 1, hidden: false });
     await lookUp('someone');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('forgets after a day', async () => {
     await lookUp('someone');
-    const saved = JSON.parse(localStorage.getItem('rr-bots')!);
+    const saved = JSON.parse(localStorage.getItem('rr-bots-2')!);
     saved.someone.at -= 86400e3 + 1;
-    localStorage.setItem('rr-bots', JSON.stringify(saved));
+    localStorage.setItem('rr-bots-2', JSON.stringify(saved));
     forget();
     expect(known('someone')).toBeNull();
   });
@@ -127,11 +138,11 @@ describe('lookUp', () => {
       most = Math.max(most, open);
       await new Promise((go) => setTimeout(go, 5));
       open -= 1;
-      return new Response(t2(url.split('/')[2]!));
+      return reddit(url);
     });
     await Promise.all(['a', 'b', 'c', 'd', 'e'].map(lookUp));
     expect(most).toBe(2);
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(abouts(fetchMock)).toBe(5);
   });
 
   it('404: gone (kept); 429: a minute’s pause (not kept)', async () => {
@@ -142,6 +153,23 @@ describe('lookUp', () => {
     await expect(lookUp('other')).rejects.toThrow();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(known('busy')).toBeNull();
+  });
+
+  it('a profile that lists nothing, though it has karma: hidden', async () => {
+    fetchMock.mockImplementation(async (url: string) => new Response(url.includes('/about.json')
+      ? JSON.stringify({ kind: 't2', data: { name: 'quiet', created_utc: NOW, link_karma: 500, comment_karma: 8000 } })
+      : listing(0)));
+    expect(await lookUp('quiet')).toMatchObject({ hidden: true });
+  });
+
+  it('a brand-new account: no second ask; the list failing: can’t tell', async () => {
+    fetchMock.mockImplementation(async (url: string) => url.includes('/about.json')
+      ? new Response(JSON.stringify({ kind: 't2', data: { name: 'fresh', created_utc: NOW, link_karma: 1, comment_karma: 0 } }))
+      : new Response('', { status: 500 }));
+    expect(await lookUp('fresh')).toMatchObject({ hidden: false });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockImplementation(async (url: string) => url.includes('/about.json') ? reddit(url) : new Response('', { status: 500 }));
+    expect(await lookUp('someone')).toMatchObject({ hidden: null });
   });
 });
 

@@ -35,6 +35,7 @@ export interface Account {
   employee: boolean;
   premium: boolean;
   mod: boolean;
+  hidden?: boolean | null;   // posts and comments hidden from the profile (lookup.ts); null: couldn't tell
 }
 
 // Not there (404): deleted since it posted, or banned by reddit without a word (shadowbanned)
@@ -78,6 +79,7 @@ export const isBotName = (name: string) => /[-_]bot$/i.test(name) || /[a-z0-9]Bo
 
 const DAY = 86400;
 const START = -2;  // ≈ 12%: before anything's known
+const HIDDEN_AT_LEAST = 60;
 
 const percentOf = (points: number) => Math.min(99, Math.max(1, Math.round(100 / (1 + Math.exp(-points)))));
 
@@ -133,6 +135,12 @@ export function scoreOf(name: string, found: Found, now = Date.now() / 1000): Sc
   if (isGeneratedName(name)) add(0.6, 'The name reddit made up for it');
   if (found.premium) add(-0.3, 'Pays for reddit Premium');
   if (found.mod) add(-0.4, 'Moderates a community');
+
+  // Bot farms hide their posts and comments so no one can see what they do: at least even odds, whatever else says person
+  if (found.hidden) {
+    add(2, 'Hides its posts and comments from its profile');
+    return { percent: Math.max(HIDDEN_AT_LEAST, percentOf(points)), reasons };
+  }
 
   return { percent: percentOf(points), reasons };
 }
