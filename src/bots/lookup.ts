@@ -7,7 +7,7 @@
 
 import { readAccount, type Found, type RedditAccount } from './score';
 
-const KEY = 'rr-bots';
+const KEY = 'rr-bots-2';  // -2: kept accounts now say if they keep their profile private
 const DAY = 86400e3;
 const KEPT = 2000;     // accounts kept, the newest
 const AT_ONCE = 2;
