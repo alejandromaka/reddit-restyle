@@ -1,14 +1,13 @@
-/* Who posted, asked of reddit (/user/name/about.json, then one item of
-   /user/name.json to see if they hide their history) only when their post
+/* Who posted, asked of reddit (/user/name/about.json) only when their post
    comes on screen (badge.tsx), two at a time, each author once, and kept on
    this device for a day (localStorage). Nothing leaves reddit: the asks go
    to reddit, as you. If reddit says slow down (429), we stop asking for a
    minute. What we keep is the account's facts (score.ts scores them), so a
    change to the scoring needs no new asks. */
 
-import { readAccount, type Account, type Found, type RedditAccount } from './score';
+import { readAccount, type Found, type RedditAccount } from './score';
 
-const KEY = 'rr-bots-2';  // -2: kept accounts now say if they hide their history
+const KEY = 'rr-bots-2';  // -2: kept accounts now say if they keep their profile private
 const DAY = 86400e3;
 const KEPT = 2000;     // accounts kept, the newest
 const AT_ONCE = 2;
@@ -81,24 +80,7 @@ async function ask(name: string): Promise<Found> {
   }
   if (response.status === 404) return 'gone';
   if (!response.ok) throw new Error(`u/${name}: ${response.status}`);
-  const account = readAccount(await response.json() as RedditAccount);
-  if (!account.suspended) account.hidden = await hides(name, account);
-  return account;
-}
-
-/* A hidden profile: reddit lists nothing of theirs, though they have karma
-   (so they've posted or commented). null: couldn't tell */
-async function hides(name: string, account: Account): Promise<boolean | null> {
-  if (account.postKarma + account.commentKarma <= 1) return false;  // new, nothing yet: an empty list says nothing
-  try {
-    const response = await fetch(`/user/${encodeURIComponent(name)}.json?limit=1&raw_json=1`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-    if (response.status === 429) pausedUntil = Date.now() + PAUSE;
-    if (!response.ok) return null;
-    const children = (await response.json() as { data?: { children?: unknown } })?.data?.children;
-    return Array.isArray(children) ? children.length === 0 : null;
-  } catch {
-    return null;
-  }
+  return readAccount(await response.json() as RedditAccount);
 }
 
 // Their account: known, else asked (once, however many of their posts ask)

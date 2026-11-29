@@ -19,6 +19,9 @@ export interface RedditAccount {
     is_employee?: boolean;
     is_gold?: boolean;
     is_mod?: boolean;
+    hide_from_robots?: boolean;  // "show up in search results" off
+    accept_pms?: boolean;
+    accept_chats?: boolean;
     subreddit?: { public_description?: string } | null;
   };
 }
@@ -35,7 +38,7 @@ export interface Account {
   employee: boolean;
   premium: boolean;
   mod: boolean;
-  hidden?: boolean | null;   // posts and comments hidden from the profile (lookup.ts); null: couldn't tell
+  private?: boolean;   // kept out of search, no messages, no chats: a locked-down profile
 }
 
 // Not there (404): deleted since it posted, or banned by reddit without a word (shadowbanned)
@@ -64,6 +67,8 @@ export function readAccount({ data }: RedditAccount): Account {
     employee: Boolean(data.is_employee),
     premium: Boolean(data.is_gold),
     mod: Boolean(data.is_mod),
+    // about.json doesn't say if posts and comments are hidden; these three together are how a hidden profile shows
+    private: data.hide_from_robots === true && data.accept_pms === false && data.accept_chats === false,
   };
 }
 
@@ -136,9 +141,9 @@ export function scoreOf(name: string, found: Found, now = Date.now() / 1000): Sc
   if (found.premium) add(-0.3, 'Pays for reddit Premium');
   if (found.mod) add(-0.4, 'Moderates a community');
 
-  // Bot farms hide their posts and comments so no one can see what they do: at least even odds, whatever else says person
-  if (found.hidden) {
-    add(2, 'Hides its posts and comments from its profile');
+  // Bot farms lock their profiles so no one can see what they do: past even odds, whatever else says person
+  if (found.private) {
+    add(2, 'Keeps its profile private: out of search, no messages or chats');
     return { percent: Math.max(HIDDEN_AT_LEAST, percentOf(points)), reasons };
   }
 

@@ -54,12 +54,11 @@ describe('scoreOf', () => {
     expect(scoreOf('photo_person', poster, NOW).percent).toBeLessThan(30);
   });
 
-  it('hides its posts and comments: at least 60%, however person-like the rest', () => {
-    const { percent, reasons } = scoreOf('someone', { ...person, hidden: true }, NOW);
+  it('a private profile: at least 60%, however person-like the rest', () => {
+    const { percent, reasons } = scoreOf('someone', { ...person, private: true }, NOW);
     expect(percent).toBe(60);
-    expect(reasons.at(-1)).toEqual({ text: 'Hides its posts and comments from its profile', toward: 'bot' });
-    expect(scoreOf('Late_Ad_4521', { ...farm, hidden: true }, NOW).percent).toBe(99);
-    expect(scoreOf('someone', { ...person, hidden: null }, NOW).percent).toBeLessThan(5);
+    expect(reasons.at(-1)).toEqual({ text: 'Keeps its profile private: out of search, no messages or chats', toward: 'bot' });
+    expect(scoreOf('Late_Ad_4521', { ...farm, private: true }, NOW).percent).toBe(99);
   });
 
   it('suspended, gone, and reddit’s own bot', () => {
@@ -88,37 +87,36 @@ describe('scoreOf', () => {
 describe('readAccount', () => {
   it('reads the fixture’s someone', () => {
     const user = JSON.parse(readFileSync(resolve(__dirname, 'fixtures/user.json'), 'utf8'));
-    expect(readAccount(user)).toEqual({ created: 1700000000, postKarma: 1000, commentKarma: 234, verified: null, avatar: 'custom', bio: true, suspended: false, employee: false, premium: false, mod: false });
+    expect(readAccount(user)).toEqual({ created: 1700000000, postKarma: 1000, commentKarma: 234, verified: null, avatar: 'custom', bio: true, suspended: false, employee: false, premium: false, mod: false, private: false });
   });
 
   it('reddit’s default avatar, a verified email', () => {
+    expect(readAccount({ kind: 't2', data: { name: 'x', hide_from_robots: true, accept_pms: false, accept_chats: false } })).toMatchObject({ private: true });
+    expect(readAccount({ kind: 't2', data: { name: 'x', hide_from_robots: true, accept_pms: true, accept_chats: false } })).toMatchObject({ private: false });
     expect(readAccount({ kind: 't2', data: { name: 'x', icon_img: 'https://www.redditstatic.com/avatar/defaults/v2/avatar_default_3.png', snoovatar_img: '', has_verified_email: true } }))
       .toMatchObject({ avatar: 'default', verified: true, bio: false });
   });
 });
 
 const t2 = (name: string) => JSON.stringify({ kind: 't2', data: { name, created_utc: NOW, link_karma: 1, comment_karma: 1 } });
-const listing = (count: number) => JSON.stringify({ kind: 'Listing', data: { children: Array.from({ length: count }, () => ({ kind: 't1', data: {} })) } });
-// about.json: their account; /user/name.json: what their profile lists
-const reddit = async (url: string) => new Response(url.includes('/about.json') ? t2(url.split('/')[2]!) : listing(1));
-const abouts = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.filter(([url]) => String(url).includes('/about.json')).length;
 
 describe('lookUp', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
   beforeEach(() => {
     localStorage.clear();
     forget();
-    fetchMock = vi.fn(reddit);
+    fetchMock = vi.fn(async (url: string) => new Response(t2(url.split('/')[2]!)));
     vi.stubGlobal('fetch', fetchMock);
   });
 
   it('asks once per author, however many ask, and keeps it on the device', async () => {
     await Promise.all([lookUp('someone'), lookUp('someone'), lookUp('Someone')]);
-    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/user/someone/about.json?raw_json=1', '/user/someone.json?limit=1&raw_json=1']);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]![0]).toBe('/user/someone/about.json?raw_json=1');
     forget();  // a new page: from localStorage
-    expect(known('someone')).toMatchObject({ postKarma: 1, hidden: false });
+    expect(known('someone')).toMatchObject({ postKarma: 1 });
     await lookUp('someone');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('forgets after a day', async () => {
@@ -138,11 +136,11 @@ describe('lookUp', () => {
       most = Math.max(most, open);
       await new Promise((go) => setTimeout(go, 5));
       open -= 1;
-      return reddit(url);
+      return new Response(t2(url.split('/')[2]!));
     });
     await Promise.all(['a', 'b', 'c', 'd', 'e'].map(lookUp));
     expect(most).toBe(2);
-    expect(abouts(fetchMock)).toBe(5);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
   it('404: gone (kept); 429: a minute’s pause (not kept)', async () => {
@@ -155,22 +153,6 @@ describe('lookUp', () => {
     expect(known('busy')).toBeNull();
   });
 
-  it('a profile that lists nothing, though it has karma: hidden', async () => {
-    fetchMock.mockImplementation(async (url: string) => new Response(url.includes('/about.json')
-      ? JSON.stringify({ kind: 't2', data: { name: 'quiet', created_utc: NOW, link_karma: 500, comment_karma: 8000 } })
-      : listing(0)));
-    expect(await lookUp('quiet')).toMatchObject({ hidden: true });
-  });
-
-  it('a brand-new account: no second ask; the list failing: can’t tell', async () => {
-    fetchMock.mockImplementation(async (url: string) => url.includes('/about.json')
-      ? new Response(JSON.stringify({ kind: 't2', data: { name: 'fresh', created_utc: NOW, link_karma: 1, comment_karma: 0 } }))
-      : new Response('', { status: 500 }));
-    expect(await lookUp('fresh')).toMatchObject({ hidden: false });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    fetchMock.mockImplementation(async (url: string) => url.includes('/about.json') ? reddit(url) : new Response('', { status: 500 }));
-    expect(await lookUp('someone')).toMatchObject({ hidden: null });
-  });
 });
 
 describe('BotBadge', () => {
