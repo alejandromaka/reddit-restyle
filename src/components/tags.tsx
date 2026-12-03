@@ -16,7 +16,7 @@ export function Tags({ pinned, nsfw, spoiler, flair }: TagsProps) {
       {pinned && <span class={cx(ui.tag, 'rr-bg-tags-moderator-background rr-text-tags-moderator-content')}>Pinned</span>}
       {nsfw && <span class={cx(ui.tag, 'rr-bg-tags-nsfw-background rr-text-tags-nsfw-content')}>NSFW</span>}
       {spoiler && <span class={cx(ui.tag, 'rr-bg-tags-neutral-background')}>Spoiler</span>}
-      {flair && <span class={cx(ui.tag, 'rr-bg-tags-neutral-background rr-text-tags-neutral-content')}>{flair}</span>}
+      {flair && <span class={cx(ui.tag, 'rr-bg-tags-neutral-background rr-text-tags-neutral-content rr-break-words')}>{flair}</span>}
     </p>
   );
 }
