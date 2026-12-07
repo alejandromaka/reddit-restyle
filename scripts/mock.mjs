@@ -22,6 +22,7 @@
 // MOCK_TAP="Menu > r/soccer": with MOCK_SHOT, what to tap first (a label or text)
 // MOCK_FULL=1: with MOCK_SHOT, the whole page, not just the screen
 // MOCK_WIDTH=1280: a window that wide (a computer's), not the iPhone mini's 375
+// MOCK_HEIGHT=626: that tall (with MOCK_WIDTH; 900 otherwise), e.g. 890 × 626, the iPhone Duo open
 // MOCK_HOVER=selector: with MOCK_SHOT, the mouse on it after the taps (a :hover look)
 // MOCK_EVAL: with MOCK_SHOT, an expression evaluated on the page after the taps, printed (a measurement, a check)
 // MOCK_BROWSER=chromium: Chromium instead of WebKit (where there's no WebKit; MOCK_BROWSER_PATH: its executable)
@@ -89,7 +90,7 @@ const WIDTH = Number(process.env.MOCK_WIDTH ?? 375);
 const context = await browser.newContext({
   colorScheme: process.env.MOCK_DARK ? 'dark' : 'light',
   ...(WIDTH > 375
-    ? { viewport: { width: WIDTH, height: 900 } }
+    ? { viewport: { width: WIDTH, height: Number(process.env.MOCK_HEIGHT ?? 900) } }
     : { viewport: { width: 375, height: 812 }, userAgent: IPHONE, deviceScaleFactor: 2, hasTouch: true }),
 });
 await context.route('**/*', (route) => answer(route).catch((error) => {
