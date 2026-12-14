@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { attachHls, playsHls } from '../../../core/hls';
 import { isMuted, rememberSound } from '../../../core/sound';
+import { useVideoLog, videoLogOn } from '../../../core/videolog';
 import { Icon } from '../../../components/icon';
 import { Lightbox } from '../../../components/lightbox';
 import { cx, ui } from '../../../components/ui';
@@ -49,6 +50,8 @@ type VideoMedia = Extract<Media, { kind: 'video' }>;
 // if that can't either, says so rather than spinning
 function Video({ video }: { video: VideoMedia }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const [element, setElement] = useState<HTMLVideoElement | null>(null);
+  const log = useVideoLog(element);
   const fallback = video.stream?.fallback;
   const [onFallback, setOnFallback] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -58,6 +61,7 @@ function Video({ video }: { video: VideoMedia }) {
     if (fallback && !onFallback && fallback !== video.url) setOnFallback(true);
     else setFailed(true);
   };
+  useEffect(() => setElement(ref.current), []);
   useEffect(() => {
     const element = ref.current;
     if (!viaHlsJs || !element) return;
@@ -90,6 +94,11 @@ function Video({ video }: { video: VideoMedia }) {
         <p class="rr-py-2 rr-text-center rr-text-neutral-content-weak">
           This video can’t be played: reddit refused it (it may have been removed)
         </p>
+      )}
+      {videoLogOn() && log.length > 0 && (
+        <pre class="rr-py-2 rr-text-xs rr-whitespace-pre-wrap rr-text-neutral-content-weak">
+          {`${onFallback ? 'MP4, no sound' : viaHlsJs ? 'stream via hls.js' : 'stream via Safari'}\n${log.join('\n')}`}
+        </pre>
       )}
     </div>
   );
