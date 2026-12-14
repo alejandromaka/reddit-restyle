@@ -369,6 +369,49 @@ describe('listing page', () => {
     })]));
   });
 
+  it('with the Safari extension: reddit.com’s own report form (asked for through it), Spam’s question and its choices, the choice sent', async () => {
+    const form = readFileSync(resolve(__dirname, 'fixtures/report-form.html'), 'utf8');
+    const sendMessage = vi.fn(async () => ({ html: form }));
+    vi.stubGlobal('browser', { runtime: { sendMessage } });
+    try {
+      await vi.waitFor(() => expect(titles()).toHaveLength(7));
+      more(0).click();
+      inMenu('Report').click();
+      await vi.waitFor(() => expect(pills().map((b) => b.textContent)).toContain('Spam'));
+      expect(sendMessage).toHaveBeenCalledWith({ type: 'report-form', thingId: 't3_1q2c001', permalink: '/r/pics/comments/1q2c001/' });
+      expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/r/pics/about/rules.json?raw_json=1');
+      pills().find((b) => b.textContent === 'Spam')!.click();
+      await vi.waitFor(() => expect(report().textContent).toContain('Repeated, unwanted, or unsolicited'));  // its meaning, as reddit.com shows it
+      reportButton('Next')!.click();
+      await vi.waitFor(() => expect(question()).toBe('What type of spam is this?'));
+      expect(radios().map((b) => b.textContent)).toHaveLength(6);
+      expect(reportButton('Submit')!.disabled).toBe(true);
+      radios().find((b) => b.textContent === 'Disruptive use of bots or AI')!.click();
+      await vi.waitFor(() => expect(reportButton('Submit')!.disabled).toBe(false));
+      reportButton('Submit')!.click();
+      await vi.waitFor(() => expect(posted(fetchMock, '/api/report')).toEqual([
+        { api_type: 'json', thing_id: 't3_1q2c001', sr_name: 'pics', reason: 'site_reason_selected', site_reason: 'Spam: Disruptive use of bots or AI', uh: 'MODHASH' },
+      ]));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('the extension’s form doesn’t come: rules.json, as before', async () => {
+    vi.stubGlobal('browser', { runtime: { sendMessage: vi.fn(async () => ({ error: '/svc/shreddit/report-form: 403' })) } });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await vi.waitFor(() => expect(titles()).toHaveLength(7));
+      more(0).click();
+      inMenu('Report').click();
+      await vi.waitFor(() => expect(pills().map((b) => b.textContent)).toEqual(['Breaks r/pics rules', 'Harassment', 'Spam', 'Copyright violation']));
+      expect(warn).toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('top: its span, a dropdown on the week as the address says, each option an address', async () => {
     const select = () => document.querySelector<HTMLSelectElement>('select[aria-label="Time"]');
     await vi.waitFor(() => expect(select()).not.toBeNull());

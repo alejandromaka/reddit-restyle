@@ -16,7 +16,7 @@ import { cx, ui } from '../components/ui';
 import type { Load } from '../core/store';
 import type { ChromeState } from '../nav/chrome';
 import { complaintUrl, reportFlow, stepsAt, type ReportReason, type Rules, type Step } from './contract';
-import { isBlocked, siteBlock, type OverflowAction, type OverflowState, type Spot, type Thing } from './state';
+import { isBlocked, rulesKey, siteBlock, type OverflowAction, type OverflowState, type Spot, type Thing } from './state';
 
 // "…": the page's menu for it, under it
 export function MoreButton({ onOpen }: { onOpen: (at: Spot) => void }) {
@@ -82,7 +82,7 @@ export function Overflow({ state, dispatch, onFilter }: OverflowProps) {
   const form = () => report && (
     <ReportForm
       report={report}
-      rules={state.rules[report.thing.subreddit] ?? { status: 'loading' }}
+      rules={state.rules[rulesKey(report.thing)] ?? { status: 'loading' }}
       blockable={canBlock(report.thing.author, state.me.status === 'loaded' ? state.me.data.name : null)}
       blocked={isBlocked(state, report.thing.author)}
       dispatch={dispatch}

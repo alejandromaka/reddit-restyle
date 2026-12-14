@@ -46,13 +46,17 @@ export interface OverflowState {
     error: string | null;        // why it didn't go
     open: boolean;
   } | null;
-  rules: Record<string, Load<Rules>>;  // by subreddit, once asked for
+  rules: Record<string, Load<Rules>>;  // by subreddit and kind (rulesKey), once asked for
   blocked: Record<string, boolean>;    // people you blocked or unblocked here, by name in lower case (else reddit's say)
   block: { name: string; open: boolean } | null;  // blocking someone: are you sure?
   domains: Record<string, boolean>;    // sites you blocked here (true; a post from one: a line, Undo; else left out)
   savedDomains: string[];              // the ones this device blocks, as last read
   mutedWords: string[];                // the words this device mutes (core/words.ts), as last read
 }
+
+// Where a report's choices are kept: by subreddit and kind (a subreddit's
+// rules differ for posts and comments)
+export const rulesKey = (thing: Pick<Thing, 'subreddit' | 'kind'>) => `${thing.subreddit}:${thing.kind}`;
 
 // Whether you blocked them: as you left it here, else as reddit says (said)
 export const isBlocked = (state: Pick<OverflowState, 'blocked'>, name: string, said = false) => state.blocked[name.toLowerCase()] ?? said;
@@ -86,7 +90,7 @@ export type OverflowAction =
   | { type: 'report/sent' }
   | { type: 'report/failed'; error: string }
   | { type: 'report/closed' }
-  | { type: 'rules/loaded'; subreddit: string; rules: Rules }
+  | { type: 'rules/loaded'; subreddit: string; rules: Rules }   // subreddit: its rulesKey
   | { type: 'rules/failed'; subreddit: string; error: string }
   | { type: 'block/opened'; name: string }                   // are you sure?
   | { type: 'block/closed' }
@@ -127,7 +131,7 @@ export function overflowReducer<S extends OverflowState>(state: S, action: Overf
     case 'hide/failed':
       return { ...state, hidden: { ...state.hidden, [action.id]: action.hidden } };
     case 'report/opened': {
-      const { subreddit } = action.thing;
+      const subreddit = rulesKey(action.thing);
       return {
         ...state,
         menu: closed(state.menu),
@@ -183,7 +187,7 @@ export function overflowReducer<S extends OverflowState>(state: S, action: Overf
 interface OverflowApi {
   hide: (id: string, hidden: boolean) => Promise<void>;
   report: (id: string, subreddit: string, reason: ReportReason) => Promise<void>;
-  rules: (subreddit: string) => Promise<Rules>;
+  rules: (thing: Thing) => Promise<Rules>;
   block: (name: string, blocked: boolean) => Promise<void>;
   sites: {                                 // this device's blocked sites (core/domains.ts)
     read: () => string[];
@@ -222,9 +226,9 @@ export function startOverflow<S extends OverflowState, A extends { type: string 
         dispatch({ type: 'block/failed', name: action.name, blocked: !action.blocked });
       });
     }
-    if (action.type === 'report/opened' && !previous.rules[action.thing.subreddit]) {
-      const { subreddit } = action.thing;
-      api.rules(subreddit).then(
+    if (action.type === 'report/opened' && !previous.rules[rulesKey(action.thing)]) {
+      const subreddit = rulesKey(action.thing);
+      api.rules(action.thing).then(
         (rules) => dispatch({ type: 'rules/loaded', subreddit, rules }),
         (error) => dispatch({ type: 'rules/failed', subreddit, error: String(error) }),
       );

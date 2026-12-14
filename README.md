@@ -84,7 +84,7 @@ nothing that sends something is marked Works until it's been tried.
 | Vote | Untested live | `POST /api/vote` |
 | Comment, reply | Fixed in 0.3.4, untested live (reddit's answer has no body or author: they come from what you sent) | `POST /api/comment` |
 | Hide, unhide a post | Untested live | `POST /api/hide`, `/api/unhide` |
-| Report, as reddit.com's: pills for what's happening (the chosen one's name beside Next or Submit), then its question as a list (a subreddit's rules by the reason each reports, and Custom response), a note where reddit asks, Submit; reddit's answer shown: accepted, or why not; block them after | Untested live | `/r/name/about/rules.json`, `POST /api/report` |
+| Report, as reddit.com's: pills for what's happening (the chosen one's name and meaning beside Next or Submit), then its question as a list (Spam's types, a subreddit's rules, Custom response…), Submit; reddit's answer shown: accepted, or why not; block them after. The Safari extension reads reddit.com's own report form; the userscript, or if the form doesn't come, rules.json | Untested live | `www.reddit.com/svc/shreddit/report-form` (extension), `/r/name/about/rules.json`, `POST /api/report` |
 | Block, unblock someone | Untested live | `POST /api/block_user`, `/api/unfriend` |
 | Block a site (this device only) | Works | none: reddit keeps no such list |
 | Mute words: posts with one in their title or text don't show (this device only) | Works | none: on the page |
@@ -146,10 +146,14 @@ Once:
 6. Run (⌘R). The first time, on the iPhone: Settings → General → VPN &
    Device Management → trust your Apple ID.
 7. Settings → Safari → Extensions → Reddit Restyle: on, and allow
-   old.reddit.com. Turn the two userscripts off in Userscripts.
+   old.reddit.com and www.reddit.com (Report asks www.reddit.com for
+   reddit.com's own report form; nothing else goes there). Turn the two
+   userscripts off in Userscripts.
 
 After a change: `npm run extension`, then Run in Xcode with the iPhone
-plugged in. With a free Apple ID, do that at least once a week.
+plugged in. With a free Apple ID, do that at least once a week. If the
+extension gains a file (0.3.13 added `background.js`), run `npm run safari`
+once instead, so the Xcode project carries it, and set the Team again.
 
 ## Privacy
 

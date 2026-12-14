@@ -141,9 +141,11 @@ await write('Reddit Blocker.user.js', blocker);
 
 options.define = await defines();
 
-// The Safari Web Extension: Manifest V3, nothing but a content script and
-// network rules (no background page, no popup, nothing stored but what the
-// page keeps in old.reddit.com's localStorage, as the userscript does)
+// The Safari Web Extension: Manifest V3, a content script, network rules and
+// a background page that only fetches reddit.com's report form for the page
+// (src/extension/background.js; www.reddit.com for that alone). No popup,
+// nothing stored but what the page keeps in old.reddit.com's localStorage, as
+// the userscript does
 async function writeExtension(js) {
   const dir = 'dist/safari-extension';
   await mkdir(`${dir}/icons`, { recursive: true });
@@ -159,7 +161,9 @@ async function writeExtension(js) {
       run_at: 'document_start',
       all_frames: false,
     }],
+    background: { service_worker: 'background.js' },
     permissions: ['declarativeNetRequest'],
+    host_permissions: ['*://www.reddit.com/*'],
     declarative_net_request: { rule_resources: [{ id: 'blocker', enabled: true, path: 'rules.json' }] },
   };
   // Userscripts numbers the rules itself; an extension's need an id each
@@ -167,6 +171,7 @@ async function writeExtension(js) {
   await writeFile(`${dir}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
   await writeFile(`${dir}/rules.json`, `${JSON.stringify(numbered, null, 2)}\n`);
   await writeFile(`${dir}/content.js`, js);
+  await writeFile(`${dir}/background.js`, await readFile('src/extension/background.js'));
   for (const size of ICON_SIZES) await writeFile(`${dir}/icons/${size}.png`, await readFile(`src/extension/icon-${size}.png`));
   console.log(`built extension ${PACKAGE_VERSION} → ${dir}`);
 }
