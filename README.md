@@ -148,14 +148,31 @@ Once:
 7. Settings → Safari → Extensions → Reddit Restyle: on, and allow
    old.reddit.com. Turn the two userscripts off in Userscripts.
 
-After a change: `npm run extension`, then Run in Xcode with the iPhone
-plugged in. With a free Apple ID, do that at least once a week.
+### Updating the extension
+
+The extension keeps itself on the latest version: every time an
+old.reddit.com page opens, it checks GitHub Pages (the same files the
+Publish workflow puts there for the userscripts, at most once a minute). A
+newer restyle is saved on the phone and runs from the next page you open;
+newer Reddit Blocker rules replace the built-in ones. If the check fails
+(no connection, Pages down), the last saved version keeps running, or the
+one built into the extension. So after a merge to main, open old.reddit.com,
+then open it again a moment later. To see which version ran: `<html
+data-restyle-from>` in Web Inspector.
+
+Xcode is still needed for two things: with a free Apple ID, Run (⌘R) at
+least once a week so the app keeps working, and after a change to the
+extension itself (its manifest or src/extension/), `npm run extension` and
+Run. A version built on the Mac with a newer package.json version than the
+one published wins over the published one, so a branch can still be tried
+that way.
 
 ## Privacy
 
 There are no analytics, no API key and no server of ours. The script talks
 only to reddit (as you, with your own cookies). The Userscripts app itself
-checks GitHub Pages for updates when you open its popup. What you block or choose on this device (blocked sites,
+checks GitHub Pages for updates when you open its popup; the Safari
+extension checks it when an old.reddit.com page opens. What you block or choose on this device (blocked sites,
 muted words, dark mode) stays in Safari's storage for old.reddit.com. So do the last few
 pages you left, for going back to them: in that tab only, gone when it's
 closed.

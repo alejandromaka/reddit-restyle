@@ -15,7 +15,8 @@
 // --extension: the same restyle as a Safari Web Extension, in
 // dist/safari-extension/: manifest.json, the bundle as a content script that
 // Safari runs at document start, and src/blocker.json as its network rules
-// (one install, no Userscripts app). scripts/safari.sh wraps it in an Xcode
+// (one install, no Userscripts app). It updates itself from GitHub Pages
+// (src/extension/background.ts). scripts/safari.sh wraps it in an Xcode
 // project on a Mac.
 import { context, build } from 'esbuild';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -141,9 +142,20 @@ await write('Reddit Blocker.user.js', blocker);
 
 options.define = await defines();
 
-// The Safari Web Extension: Manifest V3, nothing but a content script and
-// network rules (no background page, no popup, nothing stored but what the
-// page keeps in old.reddit.com's localStorage, as the userscript does)
+// The Safari Web Extension: Manifest V3, a content script, network rules and
+// a background page that keeps it on the latest published version (no popup).
+// The content script (src/extension/content.ts) carries the restyle as built
+// here; when the background page (background.ts) has fetched a newer one from
+// GitHub Pages, it runs that one in the page instead. So after a merge the phone
+// picks it up by itself, from the next page on; Xcode only to renew signing.
+// Besides that, nothing stored but what the page keeps in old.reddit.com's
+// localStorage, as the userscript does.
+const extensionPart = async (entry) => (await build({
+  ...options,
+  entryPoints: [entry],
+  define: { __SITE__: JSON.stringify(SITE), __BUNDLED_VERSION__: JSON.stringify(PACKAGE_VERSION) },
+})).outputFiles[0].text;
+
 async function writeExtension(js) {
   const dir = 'dist/safari-extension';
   await mkdir(`${dir}/icons`, { recursive: true });
@@ -159,14 +171,18 @@ async function writeExtension(js) {
       run_at: 'document_start',
       all_frames: false,
     }],
-    permissions: ['declarativeNetRequest'],
+    background: { service_worker: 'background.js' },
+    permissions: ['declarativeNetRequest', 'scripting', 'storage'],
+    host_permissions: ['*://old.reddit.com/*', `${new URL(SITE).origin}/*`],
     declarative_net_request: { rule_resources: [{ id: 'blocker', enabled: true, path: 'rules.json' }] },
   };
   // Userscripts numbers the rules itself; an extension's need an id each
   const numbered = rules.map((rule, i) => ({ id: i + 1, priority: 1, ...rule }));
   await writeFile(`${dir}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
   await writeFile(`${dir}/rules.json`, `${JSON.stringify(numbered, null, 2)}\n`);
-  await writeFile(`${dir}/content.js`, js);
+  // The restyle as built, for the content script to run when it has nothing newer
+  await writeFile(`${dir}/content.js`, `function __bundledRestyle__() {\n${js}}\n${await extensionPart('src/extension/content.ts')}`);
+  await writeFile(`${dir}/background.js`, await extensionPart('src/extension/background.ts'));
   for (const size of ICON_SIZES) await writeFile(`${dir}/icons/${size}.png`, await readFile(`src/extension/icon-${size}.png`));
   console.log(`built extension ${PACKAGE_VERSION} → ${dir}`);
 }
