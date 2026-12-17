@@ -355,6 +355,7 @@ describe('listing page', () => {
       more(0).click();
       inMenu('Report').click();
       await vi.waitFor(() => expect(pills().map((b) => b.textContent)).toContain('Spam'));
+      expect(report().textContent).toContain('Not sure if something is breaking the rules? Review the Reddit Rules & r/cats rules');
       expect(sendMessage).toHaveBeenCalledWith({ type: 'report-form', thingId: 't3_1q2c001', permalink: '/r/pics/comments/1q2c001/' });
         pills().find((b) => b.textContent === 'Spam')!.click();
       await vi.waitFor(() => expect(report().textContent).toContain('Repeated, unwanted, or unsolicited'));  // its meaning, as reddit.com shows it
@@ -368,6 +369,8 @@ describe('listing page', () => {
       await vi.waitFor(() => expect(posted(fetchMock, '/api/report')).toEqual([
         { api_type: 'json', thing_id: 't3_1q2c001', sr_name: 'pics', reason: 'site_reason_selected', site_reason: 'Spam: Disruptive use of bots or AI', uh: 'MODHASH' },
       ]));
+      await vi.waitFor(() => expect(report().textContent).toContain('Thanks again for your report'));  // reddit.com's thanks
+      expect(report().querySelector('h2')!.textContent).toBe('Thanks for your report');
     } finally {
       vi.unstubAllGlobals();
     }

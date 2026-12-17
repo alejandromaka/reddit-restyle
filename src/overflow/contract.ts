@@ -2,8 +2,13 @@
    (www.reddit.com/svc/shreddit/report-form), fetched by the extension's
    background page. */
 
-// The report form's first step
-export type Rules = Step[];
+// The report form: its steps and its own words around them
+export interface Rules {
+  steps: Step[];
+  intro: string;
+  help: { text: string; href?: string }[];   // "Not sure…", with its links
+  thanks: { title: string; text: string };
+}
 
 // What a report says: one of the subreddit's rules, your own words (Custom
 // response), or one of reddit's reasons (and a note, and who it's about, where reddit asks)
@@ -47,16 +52,16 @@ export const complaintUrl = (url: string, id: string) => url.replace(/\(thing\)|
 
 const words = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-// The report form's HTML as steps, each reason by its next action (options,
-// submit, url, subreddit_rules); [] if it isn't the form
-export function readReportForm(html: string): Step[] {
+// The report form's HTML: each reason by its next action (options, submit,
+// url, subreddit_rules), and its words. Throws on anything missing
+export function readReportForm(html: string): Rules {
   const page = new DOMParser().parseFromString(html, 'text/html');
   const templates = [...page.querySelectorAll('template')];
   const template = (slot: string | null) => (slot ? templates.find((each) => each.getAttribute('slot') === slot)?.content ?? null : null);
   const site = (text: string): Step['reason'] => ({ kind: 'site', text: text.slice(0, REASON_LIMIT), usernames: false });
   const link = (url: string | null) => (url && /^https:\/\//.test(url) ? { prompt: '', url, button: 'Submit' } : null);
   const first = template('REPORT_REASONS') ?? page;
-  return [...first.querySelectorAll<HTMLButtonElement>('button[name="REPORT_REASONS"]')].flatMap((button): Step[] => {
+  const steps = [...first.querySelectorAll<HTMLButtonElement>('button[name="REPORT_REASONS"]')].flatMap((button): Step[] => {
     const label = words(button);
     if (!label) return [];
     const about = button.dataset.description?.trim() ?? '';
@@ -87,6 +92,21 @@ export function readReportForm(html: string): Step[] {
     // submit, or a flow of reddit.com's own: a reason by its name
     return [{ ...step(label), about, reason: site(label) }];
   });
+  const missing = (what: string) => { throw new Error(`reddit.com’s report form has no ${what}`); };
+  if (!steps.length) missing('reasons');
+  const intro = words(first.querySelector('policy-options > div > span')) || missing('intro');
+  const info = first.querySelector('svg[icon-name="info"]')?.closest('div')?.parentElement?.querySelector(':scope > span') ?? missing('help line');
+  const help = [...info.childNodes].flatMap((node) => {
+    const text = (node.textContent ?? '').replace(/\s+/g, ' ');
+    if (!text.trim()) return [];
+    return node instanceof Element && node.tagName === 'A' ? [{ text: text.trim(), href: node.getAttribute('href') ?? missing('help link') }] : [{ text }];
+  });
+  const success = template('SUCCESS') ?? missing('thanks');
+  const thanks = {
+    title: words(success.querySelector('[data-testid="main-title"]')) || missing('thanks title'),
+    text: words(success.querySelector('[data-testid="main-title-message"]')) || missing('thanks text'),
+  };
+  return { steps, intro, help, thanks };
 }
 
 // The report form for a thing; fails, with why, if it doesn't come
@@ -98,7 +118,5 @@ export async function fetchRules(thing: { id: string; kind: 'post' | 'comment'; 
   const permalink = thing.kind === 'post' ? `/r/${thing.subreddit}/comments/${thing.id.replace(/^t3_/, '')}/` : null;
   const answer = (await runtime.sendMessage({ type: 'report-form', thingId: thing.id, permalink })) as { html?: string; error?: string } | undefined;
   if (!answer?.html) throw new Error(`reddit.com’s report form didn’t come: ${answer?.error ?? 'no answer from the extension'}`);
-  const form = readReportForm(answer.html);
-  if (!form.length) throw new Error('reddit.com’s report form came with no reasons in it');
-  return form;
+  return readReportForm(answer.html);
 }

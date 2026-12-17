@@ -13,7 +13,8 @@ const at = { top: 100, right: 16 };
 const run = (...actions: OverflowAction[]) => actions.reduce<OverflowState>(overflowReducer, initialOverflow());
 
 describe('readReportForm (reddit.com’s report form: test/fixtures/report-form.html, as it came)', () => {
-  const flow = readReportForm(readFileSync(resolve(__dirname, 'fixtures/report-form.html'), 'utf8'));
+  const form = readReportForm(readFileSync(resolve(__dirname, 'fixtures/report-form.html'), 'utf8'));
+  const flow = form.steps;
   const named = (label: string) => flow.find((step) => step.label === label)!;
 
   it('its reasons, in its order, each with its meaning', () => {
@@ -61,7 +62,14 @@ describe('readReportForm (reddit.com’s report form: test/fixtures/report-form.
     expect(stepsAt(flow, [harassment]).steps.map((step) => step.label)).toEqual(['Harassment']);
     expect(stepsAt(flow, [harassment]).choices.map((step) => step.label)).toEqual(['You', 'Someone else']);
     expect(complaintUrl('https://example.com/?thing=(thing)', 't3_a')).toBe('https://example.com/?thing=t3_a');
-    expect(readReportForm('<p>not a form</p>')).toEqual([]);
+    expect(() => readReportForm('<p>not a form</p>')).toThrow('reddit.com’s report form has no reasons');
+  });
+
+  it('its own words: the intro, the help line with its links, the thanks', () => {
+    expect(form.intro).toMatch(/^Thanks for looking out for yourself/);
+    expect(form.help.map((part) => part.text.trim()).join(' ')).toBe('Not sure if something is breaking the rules? Review the Reddit Rules & r/cats rules');
+    expect(form.help.filter((part) => part.href).map((part) => part.href)).toEqual(['https://www.redditinc.com/policies/content-policy', 'https://www.reddit.com/mod/cats/rules']);
+    expect(form.thanks).toEqual({ title: 'Thanks for your report', text: expect.stringMatching(/^Thanks again for your report/) });
   });
 });
 
