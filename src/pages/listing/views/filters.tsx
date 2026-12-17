@@ -2,7 +2,7 @@
    subreddit you keep out of r/all, and the ones you do, each with × (let it
    back in). Wide enough (1400px: room beside the feed), a bar at the feed's
    right, as old reddit's and reddit.com's right rail, its list folded (Show
-   17) as old reddit's; narrower, Filters (N) in the sorts' row opens it as a
+   N) as old reddit's; narrower, Filters (N) in the sorts' row opens it as a
    sheet from the bottom, its list open. */
 
 import { useCallback, useState } from 'preact/hooks';
