@@ -1,13 +1,8 @@
-/* What a report on a post or comment can say. First reddit.com's own report
-   dialog: www.reddit.com/svc/shreddit/report-form, the very form reddit.com
-   opens on Report (its reasons, each one's meaning, the question under it and
-   its choices; the subreddit's rules for the thing). Asked for through the
-   Safari extension's background page (src/extension/background.js): the page
-   is old.reddit.com, and www.reddit.com doesn't answer it across sites.
-   Without the extension, or if the form doesn't come, reporting fails and the
-   sheet says why: no fallback. */
+/* What a report can say: reddit.com's own report form
+   (www.reddit.com/svc/shreddit/report-form), fetched by the extension's
+   background page. */
 
-// What a report can say: reddit.com's report form, its first step
+// The report form's first step
 export type Rules = Step[];
 
 // What a report says: one of the subreddit's rules, your own words (Custom
@@ -52,19 +47,15 @@ export const complaintUrl = (url: string, id: string) => url.replace(/\(thing\)|
 
 const words = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-// reddit.com's report form (its HTML) as steps: the first step's reasons (its
-// buttons, each with its meaning), and under each, by its next action:
-// options (a question and its choices: its template), submit (a reason),
-// url (a form on reddit's help site), subreddit_rules (the rules for it, then
-// Custom response). A choice's report says its reason and the choice
-// ("Spam: Other"), as reddit's text reasons go. None found: [] (not a form)
+// The report form's HTML as steps, each reason by its next action (options,
+// submit, url, subreddit_rules); [] if it isn't the form
 export function readReportForm(html: string): Step[] {
   const page = new DOMParser().parseFromString(html, 'text/html');
   const templates = [...page.querySelectorAll('template')];
   const template = (slot: string | null) => (slot ? templates.find((each) => each.getAttribute('slot') === slot)?.content ?? null : null);
   const site = (text: string): Step['reason'] => ({ kind: 'site', text: text.slice(0, REASON_LIMIT), usernames: false });
   const link = (url: string | null) => (url && /^https:\/\//.test(url) ? { prompt: '', url, button: 'Submit' } : null);
-  const first = template('REPORT_REASONS') ?? page;  // its first step: a template, as each step after it
+  const first = template('REPORT_REASONS') ?? page;
   return [...first.querySelectorAll<HTMLButtonElement>('button[name="REPORT_REASONS"]')].flatMap((button): Step[] => {
     const label = words(button);
     if (!label) return [];
@@ -93,15 +84,12 @@ export function readReportForm(html: string): Step[] {
       if (!next.length) return [];
       return [{ ...step(label), about, question: rules ? null : words(under.querySelector('.text-18')) || null, next }];
     }
-    // submit, or a flow of reddit.com's own (self-harm's): a reason by its name
+    // submit, or a flow of reddit.com's own: a reason by its name
     return [{ ...step(label), about, reason: site(label) }];
   });
 }
 
-// What a report can say: reddit.com's own report form for the thing, asked
-// for through the Safari extension (its HTML). No fallback: without the
-// extension, or when the form doesn't come or says nothing, it fails, and the
-// report sheet shows why
+// The report form for a thing; fails, with why, if it doesn't come
 interface ExtensionRuntime { sendMessage: (message: unknown) => Promise<unknown> }
 
 export async function fetchRules(thing: { id: string; kind: 'post' | 'comment'; subreddit: string }): Promise<Rules> {

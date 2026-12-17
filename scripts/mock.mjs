@@ -7,7 +7,7 @@
 // The build goes in the page itself, first in <head> (WebKit won't let a
 // test browser answer a synchronous request, so the script can't fetch it at
 // document start). Nothing reaches reddit: every old.reddit.com page is a bare
-// old reddit page (its own scripts and CSS refused, as Reddit Blocker does),
+// old reddit page (its own scripts and CSS refused, as the extension's network rules do),
 // every listing is test/fixtures/listing.json (its next page, after=: the
 // same posts under new ids, the last page), every post's page
 // test/fixtures/thread.json (more comments: more.json, a comment's page; your comment:
@@ -34,7 +34,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1';
-const JS = 'dist/Reddit Restyle.user.js';
+const JS = 'dist/safari-extension/content.js';
 const START = process.argv[2] ?? '/';
 const SHOT = process.env.MOCK_SHOT;
 const TAP = process.env.MOCK_TAP;
@@ -49,7 +49,7 @@ if (!existsSync(JS)) {
 // script (refused below), and some markup for ours to replace. Its charset in
 // the page itself: Playwright's WebKit ignores the one in a fulfilled header
 // MOCK_REDDIT_INIT=file: old reddit's reddit-init.js (saved from the real page), run before ours, as
-// when Reddit Blocker's rules are missing (Userscripts drops them for a moment on every window focus)
+// when the network rules miss it
 const REDDIT_INIT = process.env.MOCK_REDDIT_INIT ? (await readFile(process.env.MOCK_REDDIT_INIT, 'utf8')).replace(/<\/script/gi, '<\\/script') : null;
 const oldReddit = (js) => `<!DOCTYPE html><html><head><meta charset="utf-8">${REDDIT_INIT ? `<script>${REDDIT_INIT}</script>` : ''}<script>${js}</script>
 <title>reddit: the front page of the internet</title>
@@ -154,7 +154,7 @@ console.log(`mock: old.reddit.com${START}, from test/fixtures — reloads on eve
 // A new build: reload. The folder is watched, not the file: a build that
 // replaces or recreates it (or dist/ itself) keeps the window reloading
 let timer;
-watch('dist', () => {
+watch('dist', { recursive: true }, () => {
   clearTimeout(timer);
   timer = setTimeout(() => existsSync(JS) && page.reload().catch(() => {}), 300);
 });

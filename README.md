@@ -1,7 +1,7 @@
 # Reddit Restyle
 
 old.reddit.com, redrawn to look and feel like reddit.com's mobile site, as a
-userscript for Safari on iPhone ([Userscripts](https://github.com/quoid/userscripts)).
+Safari Web Extension for iPhone, installed from Xcode.
 It's built for an iPhone mini on iOS 16, and it also works on an iPad or a
 computer's window.
 
@@ -84,7 +84,7 @@ nothing that sends something is marked Works until it's been tried.
 | Vote | Untested live | `POST /api/vote` |
 | Comment, reply | Fixed in 0.3.4, untested live (reddit's answer has no body or author: they come from what you sent) | `POST /api/comment` |
 | Hide, unhide a post | Untested live | `POST /api/hide`, `/api/unhide` |
-| Report, as reddit.com's: pills for what's happening (the chosen one's name and meaning beside Next or Submit), then its question as a list (Spam's types, a subreddit's rules, Custom response…), Submit; reddit's answer shown: accepted, or why not; block them after. Read from reddit.com's own report form, through the Safari extension. Without the extension, or if the form doesn't come, the sheet shows the error (no fallback) | Untested live | `www.reddit.com/svc/shreddit/report-form` (extension), `POST /api/report` |
+| Report, as reddit.com's: pills for what's happening (the chosen one's name and meaning beside Next or Submit), then its question as a list (Spam's types, a subreddit's rules, Custom response…), Submit; reddit's answer shown: accepted, or why not; block them after. Read from reddit.com's own report form; if it doesn't come, the sheet shows the error | Untested live | `www.reddit.com/svc/shreddit/report-form` (extension), `POST /api/report` |
 | Block, unblock someone | Untested live | `POST /api/block_user`, `/api/unfriend` |
 | Block a site (this device only) | Works | none: reddit keeps no such list |
 | Mute words: posts with one in their title or text don't show (this device only) | Works | none: on the page |
@@ -103,38 +103,18 @@ nothing that sends something is marked Works until it's been tried.
 
 ## Install
 
-You need the free [Userscripts](https://github.com/quoid/userscripts)
-app, turned on in Safari and allowed on old.reddit.com.
-
-1. In Safari, open **https://alejandromaka.github.io/reddit-restyle/**.
-2. Open each of the two scripts linked there, then tap **AA** (or the puzzle
-   piece) → **Userscripts** → **Install**:
-   - **reddit-restyle.user.js**: the restyle.
-   - **reddit-blocker.user.js**: keeps old reddit's own scripts and stylesheets from loading.
-3. Open old.reddit.com.
-
-## Updating
-
-Nothing updates on its own. When you open the Userscripts popup, it checks
-whether a newer version is published and offers it. It installs only when
-you tap **Update**.
-
-## As a Safari extension (trial)
-
-The same restyle can also be built as a Safari Web Extension: one install,
-no Userscripts app, and Safari starts it before old reddit's own code
-loads. Its network rules are the same ones as Reddit Blocker's
-(src/blocker.json). It needs a Mac with Xcode, and an Apple ID. A free
-Apple ID works, but the app it installs stops after 7 days until you run it
-from Xcode again. A paid developer account ($99 a year) makes installs last
-a year.
+It needs a Mac with Xcode and an Apple ID. A free Apple ID works, but the
+app it installs stops after 7 days until you run it from Xcode again (see
+[Every 7 days](#every-7-days)). A paid developer account ($99 a year) makes
+installs last a year.
 
 Once:
 
 1. Install Xcode from the Mac App Store and open it once.
 2. In Xcode → Settings → Accounts, add your Apple ID.
-3. `npm ci`, then `npm run safari`. It builds the extension and opens an
-   Xcode project in `safari/` (not in git: Xcode writes your team into it).
+3. Clone this repository, then `npm ci` and `npm run safari`. It builds the
+   extension and opens an Xcode project in `safari/` (not in git: Xcode
+   writes your team into it).
 4. Plug the iPhone into the Mac and tap Trust on it. Then on the iPhone:
    Settings → Privacy & Security → Developer Mode on (the switch only shows
    up once Xcode has seen the phone; it restarts). Wait until it shows in
@@ -145,21 +125,35 @@ Once:
    Apple ID.
 6. Run (⌘R). The first time, on the iPhone: Settings → General → VPN &
    Device Management → trust your Apple ID.
-7. Settings → Safari → Extensions → Reddit Restyle: on, and allow
-   old.reddit.com and www.reddit.com (Report asks www.reddit.com for
-   reddit.com's own report form; nothing else goes there). Turn the two
-   userscripts off in Userscripts.
+7. Settings → Apps → Safari → Extensions → Reddit Restyle: on, and allow
+   old.reddit.com and www.reddit.com (for the report form).
+8. Open old.reddit.com.
 
-After a change: `npm run extension`, then Run in Xcode with the iPhone
-plugged in. With a free Apple ID, do that at least once a week. If the
-extension gains a file (0.3.13 added `background.js`), run `npm run safari`
-once instead, so the Xcode project carries it, and set the Team again.
+## Every 7 days
+
+With a free Apple ID the app stops working 7 days after it was last
+installed. To renew it: plug the iPhone into the Mac, open the project in
+`safari/` in Xcode, and press ⌘R. Nothing else changes.
+
+## Updating
+
+Nothing updates on its own: the extension runs only the code built into
+it, and fetches none. To get the latest:
+
+```
+git pull
+npm run extension
+```
+
+then, with the iPhone plugged in, ⌘R in Xcode. That also renews the 7 days.
+If the extension gained a file, run `npm run safari` once instead, so the
+Xcode project carries it, and set the Team again.
 
 ## Privacy
 
-There are no analytics, no API key and no server of ours. The script talks
-only to reddit (as you, with your own cookies). The Userscripts app itself
-checks GitHub Pages for updates when you open its popup. What you block or choose on this device (blocked sites,
+There are no analytics, no API key and no server of ours. The extension
+talks only to reddit (as you, with your own cookies), and never checks for
+updates. What you block or choose on this device (blocked sites,
 muted words, dark mode) stays in Safari's storage for old.reddit.com. So do the last few
 pages you left, for going back to them: in that tab only, gone when it's
 closed.
@@ -167,49 +161,45 @@ closed.
 ## Development
 
 ```
-npm run watch      # rebuild on every change (into the iCloud folder, if there is one)
+npm run watch      # rebuild the extension on every change
 npm run check      # typecheck, test, build
-npm run bundle     # the build, plus what's published (dist/): reddit-restyle.user.js,
-                   # reddit-blocker.user.js (with update URLs), index.html
+npm run extension  # build the extension (dist/safari-extension/); same as npm run build
+npm run safari     # build it and make the Xcode project in safari/ (on a Mac; once)
 npm run mock [path] # a WebKit iPhone mini on a mock old.reddit.com (fixtures), reloading on every build;
                     # MOCK_WIDTH=1280: a computer's window
 npm run screenshots # the README's pictures (docs/screenshots/), on the mock; after a build
                     # (MOCK_BROWSER=chromium where there's no WebKit)
 ```
 
-The build writes `Reddit Restyle.user.js`, which carries its own stylesheet,
-and `Reddit Blocker.user.js` to dist/, and to the Userscripts app's iCloud
-folder when that exists (`REDDIT_RESTYLE_OUT` picks another). Keep only
-one copy of the restyle installed (the published one or the folder's): if
-both are in, the first to start wins.
+The build writes dist/safari-extension/: manifest.json (Manifest V3),
+content.js (src/main.ts bundled, carrying its own stylesheet), background.js
+(fetches the report form), rules.json (src/blocker.json, numbered) and the icons. The Xcode project points at that
+folder, so after `npm run extension` a Run in Xcode installs the new build.
 
-Every push to main publishes to GitHub Pages (.github/workflows/publish.yml;
-Pages on, with GitHub Actions as its source). The published copies carry
-`@updateURL`/`@downloadURL` (this repository's Pages, or
-`REDDIT_RESTYLE_SITE`) and a version ending in the workflow's run number, so
-each publish reads as newer to the Userscripts app.
+Every push to main runs .github/workflows/publish.yml: it bumps the version
+(below), then typechecks, tests and builds the extension. It publishes
+nothing.
 
 Don't change `version` in package.json by hand. After each merge the same
 workflow raises it and commits that to main before publishing: the patch
 number by default, the minor or major number when the merged PR has the
 `minor` or `major` label. Running Publish by hand doesn't bump. Pull after a
-merge before `npm run extension`, so the Safari extension gets the new version.
+merge before `npm run extension`, so the extension gets the new version.
 
 ### How it works
 
-On the pages it owns, the script removes reddit's CSS and every reddit
+On the pages it owns, the extension removes reddit's CSS and every reddit
 script (ads and trackers with them) as the HTML parses, and draws the page
 itself from reddit's own JSON: the same address with `.json` added, fetched
 as you (your cookies), so your subscriptions and settings apply. No API key:
 reddit closed self-service API access in November 2025.
 
-Userscripts injects the script only after the HTML's head is parsed, too late
-to stop what's there, so old reddit's own JS bundle and stylesheets are
-blocked at the network instead (Reddit Blocker: Safari's
-declarativeNetRequest, through Userscripts; rules in src/blocker.json, picked
-up when a Safari window regains focus). Old reddit's own pages can't work
-without them, on purpose: every page we don't draw yet comes up broken, so
-what's missing shows. Nothing redirects, nothing falls back.
+Safari starts the extension's content script at document start, before
+old reddit's head, and old reddit's own JS bundle and stylesheets are also
+refused at the network (declarativeNetRequest; rules in src/blocker.json).
+Old reddit's own pages can't work without them, on purpose: every page we
+don't draw yet comes up broken, so what's missing shows. Nothing redirects,
+nothing falls back.
 
 ### Layout
 

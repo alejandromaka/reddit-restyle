@@ -1,13 +1,12 @@
 {
   "name": "reddit-restyle",
-  "version": "0.3.14",
+  "version": "0.3.18",
   "private": true,
-  "description": "old.reddit.com rebuilt for iPhone mini, as a userscript that updates only when you tap Update in the Userscripts app.",
+  "description": "old.reddit.com rebuilt for iPhone mini, as a Safari Web Extension installed from Xcode.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
-    "bundle": "node scripts/build.mjs --publish",
     "extension": "node scripts/build.mjs --extension",
     "safari": "sh scripts/safari.sh",
     "typecheck": "tsc --noEmit && tsc --noEmit -p test",

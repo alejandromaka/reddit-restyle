@@ -54,6 +54,13 @@ describe('scoreOf', () => {
     expect(scoreOf('photo_person', poster, NOW).percent).toBeLessThan(30);
   });
 
+  it('a private profile: at least 60%, however person-like the rest', () => {
+    const { percent, reasons } = scoreOf('someone', { ...person, private: true }, NOW);
+    expect(percent).toBe(60);
+    expect(reasons.at(-1)).toEqual({ text: 'Keeps its profile private: out of search, no messages or chats', toward: 'bot' });
+    expect(scoreOf('Late_Ad_4521', { ...farm, private: true }, NOW).percent).toBe(99);
+  });
+
   it('suspended, gone, and reddit’s own bot', () => {
     expect(scoreOf('x', { ...person, suspended: true }, NOW).percent).toBe(90);
     expect(scoreOf('x', 'gone', NOW).percent).toBe(80);
@@ -80,10 +87,12 @@ describe('scoreOf', () => {
 describe('readAccount', () => {
   it('reads the fixture’s someone', () => {
     const user = JSON.parse(readFileSync(resolve(__dirname, 'fixtures/user.json'), 'utf8'));
-    expect(readAccount(user)).toEqual({ created: 1700000000, postKarma: 1000, commentKarma: 234, verified: null, avatar: 'custom', bio: true, suspended: false, employee: false, premium: false, mod: false });
+    expect(readAccount(user)).toEqual({ created: 1700000000, postKarma: 1000, commentKarma: 234, verified: null, avatar: 'custom', bio: true, suspended: false, employee: false, premium: false, mod: false, private: false });
   });
 
   it('reddit’s default avatar, a verified email', () => {
+    expect(readAccount({ kind: 't2', data: { name: 'x', hide_from_robots: true, accept_pms: false, accept_chats: false } })).toMatchObject({ private: true });
+    expect(readAccount({ kind: 't2', data: { name: 'x', hide_from_robots: true, accept_pms: true, accept_chats: false } })).toMatchObject({ private: false });
     expect(readAccount({ kind: 't2', data: { name: 'x', icon_img: 'https://www.redditstatic.com/avatar/defaults/v2/avatar_default_3.png', snoovatar_img: '', has_verified_email: true } }))
       .toMatchObject({ avatar: 'default', verified: true, bio: false });
   });
@@ -112,9 +121,9 @@ describe('lookUp', () => {
 
   it('forgets after a day', async () => {
     await lookUp('someone');
-    const saved = JSON.parse(localStorage.getItem('rr-bots')!);
+    const saved = JSON.parse(localStorage.getItem('rr-bots-2')!);
     saved.someone.at -= 86400e3 + 1;
-    localStorage.setItem('rr-bots', JSON.stringify(saved));
+    localStorage.setItem('rr-bots-2', JSON.stringify(saved));
     forget();
     expect(known('someone')).toBeNull();
   });
@@ -143,6 +152,7 @@ describe('lookUp', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(known('busy')).toBeNull();
   });
+
 });
 
 describe('BotBadge', () => {

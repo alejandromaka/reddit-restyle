@@ -1,7 +1,5 @@
-/* Reddit Restyle's background page (the Safari extension only): asks
-   www.reddit.com for its report form, which old.reddit.com's page can't (a
-   request across sites, and reddit.com allows none). Only that form, only for
-   a post or comment: nothing else is fetched for the page. */
+/* Fetches www.reddit.com's report form for the page, which can't ask for it
+   across sites. Nothing else. */
 
 const THING = /^t[13]_[a-z0-9]+$/;
 const PERMALINK = /^\/r\/[A-Za-z0-9_]+\/comments\/[a-z0-9]+\/$/;
