@@ -1,4 +1,4 @@
-/* The sites you block (a link post's "…": Block thehill.com): this device
+/* The sites you block (a link post's "…": Block site.com): this device
    remembers them, as it does Dark Mode (reddit keeps no such list). A post
    linking to one, or to a subdomain of one, is left out of listings. */
 

@@ -1,9 +1,8 @@
 /* A video's log, to see on the phone itself (no Web Inspector) why one
-   freezes after it starts. Off unless asked for: open any page with
+   stalls. Off unless asked for: open any page with
    ?rr-video-log=1 at the end of its address (=0 turns it off again; this
    device remembers it). Then under each video, once played: what its player
-   did and when, in seconds from the tap. "size" is the picture's size, so a
-   freeze followed by a bigger size is Safari switching to a sharper copy. */
+   did and when, in seconds from the tap. "size" is the picture's size. */
 
 import { useEffect, useState } from 'preact/hooks';
 

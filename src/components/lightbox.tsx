@@ -7,8 +7,7 @@
 
    The zoom is ours, not Safari's: Safari zooming the whole page over a
    gallery (a scroller of big pictures) redraws all of it bigger, and on a
-   phone that runs out of memory and the tab reloads (reddit.com's own
-   galleries do it too). Ours scales the one picture, and only the pictures
+   phone that runs out of memory and the tab reloads. Ours scales the one picture, and only the pictures
    next to the one shown are loaded at all. */
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';

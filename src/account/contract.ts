@@ -70,7 +70,7 @@ const wrong = (errors: string[][]) => errors.map((error) => error[1] ?? error[0]
 // form does: by one of its subreddit's rules (its violation_reason), your
 // own words (Custom response), or one of reddit's reasons (a note, who it's about)
 export async function report(id: string, subreddit: string, reason: ReportReason) {
-  // reddit refuses a reason over 100 characters, a note over 2000 (r2's VLength; RedReader cuts them the same)
+  // reddit refuses a reason over 100 characters, a note over 2000
   const why: Record<string, string> = reason.kind === 'rule'
     ? { reason: 'rule_reason_selected', rule_reason: reason.text.slice(0, 100) }
     : reason.kind === 'other'
