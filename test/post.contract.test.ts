@@ -183,9 +183,7 @@ describe('addresses', () => {
 
 /* /api/comment's answer, as old reddit sends it to a signed-in browser (r2's
    CommentJsonTemplate.get_rendered, through jquery.insert_things): no body,
-   author or score; contentText, contentHTML, link, parent. A t1's JSON was
-   assumed here once, and every comment failed after it was posted
-   ("markdown.replace"). */
+   author or score; contentText, contentHTML, link, parent. */
 describe('a comment you made, from reddit’s answer', () => {
   const posted = { id: 't1_new1', text: 'Nice **one**', html: '<div class="md"><p>Nice <strong>one</strong></p></div>', parent: 't1_c1', author: 'you' };
 

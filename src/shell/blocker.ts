@@ -31,8 +31,8 @@ function block(nodes: Iterable<Node>) {
 
 /* Reddit's code that ran before us: if reddit-init.js got past the network
    rules and ran before we started, its jQuery then starts reddit's code once
-   the page is ready, on our page and without reddit.js (blocked: "$.url is
-   not a function"), which breaks it. Hold jQuery's ready for good: none of that ever starts. */
+   the page is ready, on our page and without reddit.js, which breaks it.
+   Hold jQuery's ready for good: none of that ever starts. */
 function holdReddits() {
   const jquery = (window as { jQuery?: { holdReady?(hold: boolean): void } }).jQuery;
   try {
