@@ -1,8 +1,5 @@
-/* Takes over a page: removes reddit's CSS and every script of reddit's.
-   While the HTML parses, an observer sees each element before its script
-   runs, so reddit's scripts never run (ads and trackers included): ours draws
-   the whole page. Old reddit's own bundle and stylesheets never load at all:
-   the extension's network rules (src/blocker.json) refuse them. */
+/* Takes over a page: removes reddit's CSS and scripts as the HTML parses,
+   so ours draws the whole page. */
 
 import type { PageName } from './pages';
 
@@ -29,10 +26,7 @@ function block(nodes: Iterable<Node>) {
   }
 }
 
-/* Reddit's code that ran before us: if reddit-init.js got past the network
-   rules and ran before we started, its jQuery then starts reddit's code once
-   the page is ready, on our page and without reddit.js (blocked: "$.url is
-   not a function"), which breaks it. Hold jQuery's ready for good: none of that ever starts. */
+// If reddit's jQuery already loaded, keep its ready handlers from ever running
 function holdReddits() {
   const jquery = (window as { jQuery?: { holdReady?(hold: boolean): void } }).jQuery;
   try {
