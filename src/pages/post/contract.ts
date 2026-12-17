@@ -3,7 +3,7 @@
    Listing of one t3), its comments (a Listing of t1s, each with its replies,
    and "more" for those not sent)]. The ones not sent come from the page of
    the comment they're under (or the post's again), with a bigger limit:
-   reddit answers /api/morechildren with 403 now. Read into our types, only
+   reddit answers /api/morechildren with 403. Read into our types, only
    what we draw. */
 
 import { voteOf, type Posted, type Vote } from '../../account/contract';
@@ -182,8 +182,8 @@ export function readThread([posts, comments]: RedditThread): Thread {
 }
 
 // The post's JSON address: its path and query (sort, context), plus .json. Always
-// with a sort: without one reddit uses the subreddit's suggested sort (r/Brooklyn's
-// is New), while Sort by says Best
+// with a sort: without one reddit uses the subreddit's suggested sort, while Sort
+// by says Best
 export function threadUrl(path: string, search: string) {
   const query = new URLSearchParams(search);
   const asked = query.get('sort');

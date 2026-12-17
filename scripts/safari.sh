@@ -28,7 +28,7 @@ xcrun "$TOOL" dist/safari-extension \
   --bundle-identifier "$ID" \
   --swift --no-open --force
 
-# The iPhone runs iOS 16: Xcode otherwise targets the newest iOS, and the app won't install
+# iOS 16 and up: Xcode otherwise targets only the newest iOS
 find safari -name project.pbxproj -exec sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/' {} +
 
 # The app's iPhone screen: Apple's template says "You can turn on … in
