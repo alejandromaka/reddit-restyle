@@ -84,7 +84,7 @@ nothing that sends something is marked Works until it's been tried.
 | Vote | Untested live | `POST /api/vote` |
 | Comment, reply | Fixed in 0.3.4, untested live (reddit's answer has no body or author: they come from what you sent) | `POST /api/comment` |
 | Hide, unhide a post | Untested live | `POST /api/hide`, `/api/unhide` |
-| Report, as reddit.com's: pills for what's happening (the chosen one's name and meaning beside Next or Submit), then its question as a list (Spam's types, a subreddit's rules, Custom response…), Submit; reddit's answer shown: accepted, or why not; block them after. The Safari extension reads reddit.com's own report form; the userscript, or if the form doesn't come, rules.json | Untested live | `www.reddit.com/svc/shreddit/report-form` (extension), `/r/name/about/rules.json`, `POST /api/report` |
+| Report, as reddit.com's: pills for what's happening (the chosen one's name and meaning beside Next or Submit), then its question as a list (Spam's types, a subreddit's rules, Custom response…), Submit; reddit's answer shown: accepted, or why not; block them after. Read from reddit.com's own report form, through the Safari extension. Without the extension, or if the form doesn't come, the sheet shows the error (no fallback) | Untested live | `www.reddit.com/svc/shreddit/report-form` (extension), `POST /api/report` |
 | Block, unblock someone | Untested live | `POST /api/block_user`, `/api/unfriend` |
 | Block a site (this device only) | Works | none: reddit keeps no such list |
 | Mute words: posts with one in their title or text don't show (this device only) | Works | none: on the page |

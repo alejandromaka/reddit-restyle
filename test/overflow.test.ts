@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { complaintUrl, readReportForm, readRules, reportFlow, rulesUrl, stepsAt } from '../src/overflow/contract';
+import { complaintUrl, readReportForm, readRules, reportFlow, stepsAt } from '../src/overflow/contract';
 import { commentThing, initialOverflow, isBlocked, overflowReducer, postThing, siteBlock, siteOf, type OverflowAction, type OverflowState } from '../src/overflow/state';
 
 const answer = JSON.parse(readFileSync(resolve(__dirname, 'fixtures/rules.json'), 'utf8'));
@@ -30,7 +30,6 @@ describe('readRules', () => {
     expect(spam).toMatchObject({ label: 'Spam', question: null, next: [], reason: { kind: 'site', text: 'This is spam', usernames: false } });
     expect(copyright).toMatchObject({ reason: null, complaint: { prompt: 'Copyright reports go through a form on reddit.com.', button: 'Go to the form' } });
     expect(complaintUrl(copyright!.complaint!.url, 't3_a')).toBe('https://www.reddithelp.com/hc/en-us/requests/new?ticket_form_id=73933&thing=t3_a');
-    expect(rulesUrl('pics')).toBe('/r/pics/about/rules.json?raw_json=1');
   });
 
   it('no steps from reddit: its plain list, each a reason', () => {

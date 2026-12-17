@@ -4,12 +4,10 @@
    its choices; the subreddit's rules for the thing). Asked for through the
    Safari extension's background page (src/extension/background.js): the page
    is old.reddit.com, and www.reddit.com doesn't answer it across sites.
-   Without the extension, or if the form doesn't come: /r/name/about/rules.json,
-   its own rules (each for posts, comments or both) and reddit's: site_rules_flow
-   (else site_rules, a plain list). reportFlow lays them out as reddit.com
-   does: "Breaks r/name rules" first, then reddit's. */
+   Without the extension, or if the form doesn't come, reporting fails and the
+   sheet says why: no fallback. (readRules, rules.json's shape, is no longer
+   fetched; only the tests still use it.) */
 
-import { fetchJson } from '../core/http';
 
 // One of reddit's report steps, as rules.json gives it
 interface RedditStep {
@@ -124,9 +122,7 @@ export function stepsAt(flow: Step[], trail: number[]) {
 // A form's address on reddit.com, for what's reported
 export const complaintUrl = (url: string, id: string) => url.replace(/\(thing\)|%28thing%29/gi, id);
 
-export const rulesUrl = (subreddit: string) => `/r/${subreddit}/about/rules.json?raw_json=1`;
 
-export const fetchRulesJson = async (subreddit: string) => readRules(await fetchJson<RedditRules>(rulesUrl(subreddit)));
 
 const words = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -176,32 +172,19 @@ export function readReportForm(html: string): Step[] {
   });
 }
 
-// reddit.com's report form for a thing, through the Safari extension (its
-// HTML); null where there's no extension to ask
+// What a report can say: reddit.com's own report form for the thing, asked
+// for through the Safari extension (its HTML). No fallback: without the
+// extension, or when the form doesn't come or says nothing, it fails, and the
+// report sheet shows why
 interface ExtensionRuntime { sendMessage: (message: unknown) => Promise<unknown> }
-const extension = (): ExtensionRuntime | null => {
-  const runtime = (globalThis as { browser?: { runtime?: ExtensionRuntime } }).browser?.runtime;
-  return typeof runtime?.sendMessage === 'function' ? runtime : null;
-};
 
-export async function fetchReportForm(thing: { id: string; kind: 'post' | 'comment'; subreddit: string }): Promise<Step[] | null> {
-  const runtime = extension();
-  if (!runtime) return null;
+export async function fetchRules(thing: { id: string; kind: 'post' | 'comment'; subreddit: string }): Promise<Rules> {
+  const runtime = (globalThis as { browser?: { runtime?: ExtensionRuntime } }).browser?.runtime;
+  if (typeof runtime?.sendMessage !== 'function') throw new Error('Reporting needs the Safari extension (it reads reddit.com’s report form)');
   const permalink = thing.kind === 'post' ? `/r/${thing.subreddit}/comments/${thing.id.replace(/^t3_/, '')}/` : null;
   const answer = (await runtime.sendMessage({ type: 'report-form', thingId: thing.id, permalink })) as { html?: string; error?: string } | undefined;
-  if (!answer?.html) throw new Error(answer?.error ?? 'no answer from the extension');
-  return readReportForm(answer.html);
-}
-
-// What a report can say: reddit.com's form where it comes (and says
-// anything), else rules.json (the console says why)
-export async function fetchRules(thing: { id: string; kind: 'post' | 'comment'; subreddit: string }): Promise<Rules> {
-  try {
-    const form = await fetchReportForm(thing);
-    if (form?.length) return { subreddit: [], reddit: [], form };
-    if (form) console.warn('reddit.com’s report form had no reasons; using rules.json');
-  } catch (error) {
-    console.warn('reddit.com’s report form didn’t come; using rules.json:', error);
-  }
-  return fetchRulesJson(thing.subreddit);
+  if (!answer?.html) throw new Error(`reddit.com’s report form didn’t come: ${answer?.error ?? 'no answer from the extension'}`);
+  const form = readReportForm(answer.html);
+  if (!form.length) throw new Error('reddit.com’s report form came with no reasons in it');
+  return { subreddit: [], reddit: [], form };
 }
