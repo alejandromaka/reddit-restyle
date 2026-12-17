@@ -18,7 +18,11 @@ const ICON_SIZES = [48, 96, 128, 256, 512];
 
 // Only when it changed, and whole (written beside it, then renamed over it)
 async function write(path, content) {
-  const current = await readFile(path).catch(() => null);
+  // Not there yet is the only failure that's expected: any other one stops the build
+  const current = await readFile(path).catch((error) => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
   if (current && Buffer.from(content).equals(current)) return;
   await writeFile(`${path}.tmp`, content);
   await rename(`${path}.tmp`, path);
