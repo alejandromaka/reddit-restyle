@@ -1,9 +1,8 @@
 /* Takes over a page: removes reddit's CSS and every script of reddit's.
    While the HTML parses, an observer sees each element before its script
    runs, so reddit's scripts never run (ads and trackers included): ours draws
-   the whole page. Userscripts injects us only once the head is parsed, too
-   late for what's there: old reddit's own bundle and stylesheets never load
-   at all (Reddit Blocker.user.js). */
+   the whole page. Old reddit's own bundle and stylesheets never load at all:
+   the extension's network rules (src/blocker.json) refuse them. */
 
 import type { PageName } from './pages';
 
@@ -30,12 +29,10 @@ function block(nodes: Iterable<Node>) {
   }
 }
 
-/* Reddit's code that ran before us: a userscript manager that starts us after
-   the head is parsed (Violentmonkey or Tampermonkey on a computer, where
-   there's no Reddit Blocker to keep it from loading) leaves reddit-init.js
-   already run. Its jQuery then starts reddit's code once the page is ready,
-   on our page and without reddit.js (blocked: "$.url is not a function"),
-   which breaks it. Hold jQuery's ready for good: none of that ever starts. */
+/* Reddit's code that ran before us: if reddit-init.js got past the network
+   rules and ran before we started, its jQuery then starts reddit's code once
+   the page is ready, on our page and without reddit.js (blocked: "$.url is
+   not a function"), which breaks it. Hold jQuery's ready for good: none of that ever starts. */
 function holdReddits() {
   const jquery = (window as { jQuery?: { holdReady?(hold: boolean): void } }).jQuery;
   try {
