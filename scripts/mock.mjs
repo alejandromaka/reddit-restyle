@@ -139,14 +139,14 @@ page.on('pageerror', (error) => console.log(`(page) ${error.message}`));
 page.on('console', (message) => ['error', 'warning'].includes(message.type()) && !message.text().includes('WebKit quirks') && console.log(`(console) ${message.text()}`));
 await page.goto(`https://old.reddit.com${START}`);
 if (SHOT) {
-  await page.waitForTimeout(1000);
+  await page.waitForLoadState('networkidle');
   for (const tap of TAP ? TAP.split(' > ') : []) {
     await page.getByLabel(tap, { exact: true }).or(page.getByText(tap, { exact: true })).locator('visible=true').first().click();  // the one on screen (a phone's sheet and a wider dropdown can both be there)
-    await page.waitForTimeout(1000);
+    await page.waitForLoadState('networkidle');
   }
   if (process.env.MOCK_HOVER) await page.hover(process.env.MOCK_HOVER);
   if (process.env.MOCK_EVAL) console.log(JSON.stringify(await page.evaluate(process.env.MOCK_EVAL), null, 1));
-  await page.screenshot({ path: SHOT, fullPage: Boolean(process.env.MOCK_FULL) });
+  await page.screenshot({ path: SHOT, fullPage: Boolean(process.env.MOCK_FULL), animations: 'disabled' });
   await browser.close();
   process.exit(0);
 }
