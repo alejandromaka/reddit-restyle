@@ -1,6 +1,5 @@
-/* A post in a listing: where (a mixed listing: its subreddit; one subreddit's:
-   who) and when, how bot-like its author looks (Bot 12%), and its "…" (Hide, Report), its title, its media (it plays,
-   it opens big) or the start of its text, its score, comments and Hide (or
+/* A post in a listing: where (a mixed listing: its subreddit), who and when, how bot-like its author looks (Bot 12%), and its "…" (Hide, Report), its title, its media (it plays,
+   it opens big) or the start of its text (a spoiler's blurred until tapped), its score, comments and Hide (or
    Unhide). Only its title and its comments open its page: a tap anywhere
    else (its media, its text) doesn't. */
 
@@ -8,6 +7,7 @@ import type { Vote } from '../../../account/contract';
 import { BotBadge } from '../../../bots/badge';
 import { Avatar } from '../../../components/avatar';
 import { Icon } from '../../../components/icon';
+import { Spoiler } from '../../../components/spoiler';
 import { Tags } from '../../../components/tags';
 import { ui } from '../../../components/ui';
 import { Votes } from '../../../components/votes';
@@ -31,10 +31,10 @@ export function PostCard({ post, mixed, hidden, onVote, onHide, onMore }: PostCa
     <article
       data-place={post.id}
       class="rr-grid rr-gap-2 rr-px-4 rr-py-3 rr-border-b rr-border-neutral-border-weak">
-      <p class="rr-flex rr-items-center rr-gap-1 rr-text-xs rr-text-neutral-content-weak">
-        {mixed ? (
+      <p class="rr-flex rr-min-w-0 rr-items-center rr-gap-1 rr-text-xs rr-text-neutral-content-weak">
+        {mixed && (
           <a
-            class="rr-flex rr-items-center rr-gap-2 rr-min-w-0 rr-font-semibold rr-text-neutral-content-strong"
+            class="rr-flex rr-flex-none rr-items-center rr-gap-2 rr-max-w-[50%] rr-font-semibold rr-text-neutral-content-strong"
             href={`/r/${post.subreddit}/`}
           >
             <Avatar
@@ -43,14 +43,14 @@ export function PostCard({ post, mixed, hidden, onVote, onHide, onMore }: PostCa
             />
             <span class="rr-truncate">r/{post.subreddit}</span>
           </a>
-        ) : (
-          <a
-            class="rr-min-w-0 rr-truncate rr-font-semibold rr-text-neutral-content-strong"
-            href={`/user/${post.author}/`}
-          >
-            u/{post.author}
-          </a>
         )}
+        {mixed && <span class="rr-flex-none">·</span>}
+        <a
+          class={`rr-min-w-0 rr-truncate ${mixed ? '' : 'rr-font-semibold rr-text-neutral-content-strong'}`}
+          href={`/user/${post.author}/`}
+        >
+          u/{post.author}
+        </a>
         <span class="rr-flex-none">· {ago(post.created)}</span>
         <BotBadge name={post.author} />
         <span class="rr-ml-auto -rr-my-2">
@@ -69,8 +69,15 @@ export function PostCard({ post, mixed, hidden, onVote, onHide, onMore }: PostCa
         spoiler={post.spoiler}
         flair={post.flair}
       />
-      {post.media ? <MediaView media={post.media} /> : post.text && (
-        <p class="rr-line-clamp-3 rr-text-neutral-content">{post.text}</p>
+      {(post.media || post.text) && (
+        <Spoiler
+          hidden={post.spoiler}
+          kind={post.media ? 'media' : 'text'}
+        >
+          {post.media ? <MediaView media={post.media} /> : (
+            <p class="rr-line-clamp-3 rr-text-neutral-content">{post.text}</p>
+          )}
+        </Spoiler>
       )}
       {post.link && (
         <a

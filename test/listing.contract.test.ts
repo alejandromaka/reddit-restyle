@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { pageOf, pageUrl } from '../src/core/paging';
-import { aboutUrl, listingUrl, readAbout, readListing } from '../src/pages/listing/contract';
+import { aboutUrl, listingUrl, readAbout, readListing, redgifsOf } from '../src/pages/listing/contract';
 
 const answer = JSON.parse(readFileSync(resolve(__dirname, 'fixtures/listing.json'), 'utf8'));
 
@@ -62,6 +62,42 @@ describe('readListing', () => {
       variants: { mp4: { source: { url: 'https://preview.redd.it/g.gif?format=mp4&s=m', width: 400, height: 300 }, resolutions: [] } },
     }] } } }] } }).posts[0];
     expect(gif!.media).toMatchObject({ kind: 'video', url: 'https://preview.redd.it/g.gif?format=mp4&s=m', loop: true });
+  });
+
+  // A RedGifs post, as reddit sends one (made up: no live answer to copy)
+  const redgifs = (extra: object) => readListing({ kind: 'Listing', data: { after: null, before: null, children: [{ kind: 't3', data: {
+    ...answer.data.children[2].data, domain: 'redgifs.com', url: 'https://www.redgifs.com/watch/SomeLongName', post_hint: 'rich:video', ...extra,
+  } }] } }).posts[0]!;
+
+  const copy = (is_gif: boolean) => ({ preview: { ...answer.data.children[2].data.preview, reddit_video_preview: {
+    hls_url: 'https://v.redd.it/rg/HLSPlaylist.m3u8?a=2', fallback_url: 'https://v.redd.it/rg/DASH_480.mp4', is_gif,
+  } } });
+
+  it('RedGifs, silent: reddit’s copy as its MP4 (starts at once, no stream to load), looped', () => {
+    expect(redgifs(copy(true)).media).toEqual(expect.objectContaining({ kind: 'video', url: 'https://v.redd.it/rg/DASH_480.mp4', loop: true }));
+    expect(redgifs(copy(true)).media).not.toHaveProperty('stream');
+  });
+
+  it('RedGifs with sound: reddit’s copy as its stream (HLS, with sound), its MP4 to fall back on', () => {
+    expect(redgifs(copy(false)).media).toMatchObject({ kind: 'video', url: 'https://v.redd.it/rg/HLSPlaylist.m3u8?a=2', loop: false, stream: { fallback: 'https://v.redd.it/rg/DASH_480.mp4' } });
+  });
+
+  it('a gif with reddit’s copy too: its own MP4 still, not the slower stream', () => {
+    const both = readListing({ kind: 'Listing', data: { after: null, before: null, children: [{ kind: 't3', data: { ...answer.data.children[1].data, preview: { images: [{
+      source: { url: 'https://preview.redd.it/g.gif?s=src', width: 400, height: 300 },
+      resolutions: [],
+      variants: { mp4: { source: { url: 'https://preview.redd.it/g.gif?format=mp4&s=m', width: 400, height: 300 }, resolutions: [] } },
+    }], reddit_video_preview: { hls_url: 'https://v.redd.it/g/HLSPlaylist.m3u8', fallback_url: 'https://v.redd.it/g/DASH_480.mp4', is_gif: true } } } }] } }).posts[0];
+    expect(both!.media).toMatchObject({ kind: 'video', url: 'https://preview.redd.it/g.gif?format=mp4&s=m', loop: true });
+  });
+
+  it('RedGifs without reddit’s copy: RedGifs’ own player, by its id in lower case', () => {
+    expect(redgifs({}).media).toMatchObject({ kind: 'embed', url: 'https://www.redgifs.com/ifr/somelongname', link: 'https://www.redgifs.com/watch/SomeLongName' });
+  });
+
+  it('RedGifs’ every address: watch, ifr, v3., i.redgifs.com’s picture', () => {
+    expect(['https://redgifs.com/ifr/abc', 'https://v3.redgifs.com/watch/AbcDef', 'https://i.redgifs.com/i/abcdef.jpg', 'https://www.redgifs.com/watch/abc#rel=x', 'https://example.com/watch/abc']
+      .map(redgifsOf)).toEqual(['abc', 'abcdef', 'abcdef', 'abc', null]);
   });
 
   it('a gallery: its pictures in its own order, swiped through (failed ones left out), each big to open', () => {

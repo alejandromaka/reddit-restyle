@@ -99,6 +99,7 @@
   .rr-h-\[calc\(100dvh-3\.5rem\)\] { height: calc(100dvh - 3.5rem); }  /* the sidebar: the screen under the bar */
   .rr-max-w-\[8rem\] { max-width: 8rem; }  /* a search's subreddit, its chip */
   .rr-max-w-\[85\%\] { max-width: 85%; }      /* the menu, on a narrow phone */
+  .rr-max-w-\[50\%\] { max-width: 50%; }      /* a mixed feed's subreddit, beside its post's author */
   .rr-max-h-\[85\%\] { max-height: 85%; }     /* a sheet from the bottom */
   .rr-max-w-\[732px\] { max-width: 732px; }  /* the feed's column, as reddit.com's (its padding inside); centered when the window is wider */
   .rr-max-w-\[764px\] { max-width: 764px; }  /* a post's: 732px of post, 16px of padding each side */
@@ -143,6 +144,7 @@
   .rr-pl-6 { padding-left: var(--s6); }   /* a list's markers */
   .rr-pl-8 { padding-left: var(--s8); }   /* a comment, past its avatar; a profile's comment, under its post */
   .rr-pb-8 { padding-bottom: var(--s8); }
+  .rr-pb-safe { padding-bottom: calc(var(--s16) + env(safe-area-inset-bottom)); }  /* the pages at the bottom: above where a tap opens Safari's toolbar */
 
   /* --- Type (a size brings its line height, as in Tailwind) --- */
   .rr-text-xs { font-size: var(--text-xs); line-height: var(--leading-xs); }
@@ -163,6 +165,7 @@
   .rr-text-left { text-align: left; }  /* a report's choices (buttons center theirs) */
   .rr-uppercase { text-transform: uppercase; }
   .rr-whitespace-nowrap { white-space: nowrap; }  /* a row that swipes rather than wrap its words */
+  .rr-whitespace-pre-wrap { white-space: pre-wrap; }  /* a log: its lines kept, long ones wrapped */
   .rr-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rr-line-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 
@@ -206,6 +209,7 @@
 
   /* --- Borders and corners --- */
   .rr-border { border: 1px solid; }
+  .rr-border-0 { border: 0; }  /* an outside player's frame */
   .rr-border-2 { border: 2px solid; }  /* a report's radio buttons */
   .rr-border-t { border-top: 1px solid; }
   .rr-border-b { border-bottom: 1px solid; }
@@ -231,6 +235,11 @@
   .rr-origin-top-left { transform-origin: 0 0; }  /* a picture opened big: zoomed from its corner */
   .rr-object-left { object-position: left; }   /* a picture in a comment, kept from growing taller: at the left of its room */
 
+  /* --- Effects: a spoiler post, hidden (its text; its media, grown so the blur's soft edge falls outside) --- */
+  .rr-blur { filter: blur(8px); }
+  .rr-blur-2xl { filter: blur(40px); }
+  .rr-scale-110 { transform: scale(1.1); }
+
   /* --- Scroll, interaction and motion --- */
   .rr-overflow-hidden { overflow: hidden; }
   .rr-overflow-x-clip { overflow-x: clip; }  /* the frame: never sideways (clip keeps sticky things sticking) */
@@ -245,6 +254,7 @@
   .rr-touch-pan-x { touch-action: pan-x; }                  /* pictures opened big: swiped through (zoomed by us, not Safari); the page behind stays */
   .rr-outline-none { outline: none; }                       /* a sheet's panel (focused for screen readers); a field inside its own rounded border */
   .rr-pointer-events-none { pointer-events: none; }
+  .rr-select-none { user-select: none; -webkit-user-select: none; }  /* a spoiler, hidden: nothing to copy */
   .rr-cursor-pointer { cursor: pointer; }  /* a comment's row: a tap folds it */
   .rr-transition-transform { transition: transform var(--duration) var(--ease-out); }
   .rr-transition-opacity { transition: opacity var(--duration) var(--ease-out); }
@@ -253,8 +263,10 @@
   .rr-opacity-0 { opacity: 0; }                              /* the menu's scrim, closed; a dropdown's control */
   .rr-animate-spin { animation: rr-spin 1s linear infinite; }
   .rr-group[open] .group-open\:rr-rotate-180 { transform: rotate(180deg); }  /* About's chevron, open (rr-group: the <details>) */
-  /* --- Wider than a phone (Tailwind's sm): a subreddit's header, as reddit.com's on a computer --- */
-  @media (min-width: 640px) {
+  /* --- Wider than a phone (Tailwind's sm): a subreddit's header, as reddit.com's on a computer.
+     Also the iPhone Duo open and turned upright (626px across), as an iPad mini upright (744px):
+     a phone's never 600px across upright (the Duo shut: 466px) --- */
+  @media (min-width: 600px) {
     .sm\:rr-flex { display: flex; }
     .sm\:rr-hidden { display: none; }             /* the bar's 🔍: wider, the field's always there */
     .sm\:rr-static { position: static; }
@@ -282,8 +294,10 @@
     .sm\:rr-rounded-media { border-radius: var(--radius-media); }
   }
 
-  /* --- Wide screens (Tailwind's lg: an iPad mini across and up): your account, a dropdown; the sidebar, no ☰ --- */
-  @media (min-width: 1024px) {
+  /* --- Wide screens (Tailwind's lg: an iPad mini across and up): your account, a dropdown; the sidebar, no ☰.
+     Also the iPhone Duo open (890 × 626px), as an iPad mini across (1133 × 744px): 880px across with
+     500px of height, which a phone on its side never has (the tallest, 440px) --- */
+  @media (min-width: 1024px), (min-width: 880px) and (min-height: 500px) {
     .lg\:rr-hidden { display: none; }
     .lg\:rr-block { display: block; }
     .lg\:rr-pl-\[272px\] { padding-left: 272px; }  /* the frame: the column beside the sidebar, not under it */

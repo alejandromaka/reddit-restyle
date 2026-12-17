@@ -1,3 +1,9 @@
+# On every merge to main, first raises package.json's version (patch, or
+# minor/major when the merged PR has that label) and commits it to main, then
+# publishes that commit. The bump is pushed with the workflow's own token, which
+# GitHub never lets start another run, so it can't loop. A run started by hand
+# (Actions → Publish → Run workflow) only publishes, with no bump.
+#
 # Publishes the restyle to GitHub Pages on every push to main (or by hand):
 # reddit-restyle.user.js and reddit-blocker.user.js, each with its update URL
 # and a version one run newer, and an index.html linking them. The Userscripts
@@ -12,21 +18,73 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
 
 jobs:
-  publish:
+  bump:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    # Bumps run one after another and are never cancelled, so each merge gets its own.
+    concurrency:
+      group: version-bump
+      cancel-in-progress: false
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Which part goes up
+        id: level
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          labels=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].labels[].name' 2>/dev/null || true)
+          level=patch
+          if grep -qx minor <<<"$labels"; then level=minor; fi
+          if grep -qx major <<<"$labels"; then level=major; fi
+          echo "level=$level" >> "$GITHUB_OUTPUT"
+          echo "Bumping $level (PR labels: $(echo $labels))"
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'push'
+        with:
+          node-version: 22
+      - name: Bump and commit
+        if: github.event_name == 'push'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4; do
+            git fetch origin main && git reset --hard origin/main
+            new=$(npm version ${{ steps.level.outputs.level }} --no-git-tag-version)
+            git commit -am "Version ${new#v} (${{ steps.level.outputs.level }})"
+            git push origin HEAD:main && exit 0
+            sleep $((attempt * 5))
+          done
+          exit 1
+      - name: The commit to publish
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: bump
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: true
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.bump.outputs.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -39,8 +97,8 @@ jobs:
         run: |
           mkdir site
           cp dist/reddit-restyle.user.js dist/reddit-blocker.user.js dist/index.html site/
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
