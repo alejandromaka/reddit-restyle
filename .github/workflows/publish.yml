@@ -41,7 +41,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          labels=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].labels[].name' 2>/dev/null || true)
+          # Fails the run if GitHub can't say, rather than guessing patch
+          labels=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].labels[].name')
           level=patch
           if grep -qx minor <<<"$labels"; then level=minor; fi
           if grep -qx major <<<"$labels"; then level=major; fi
