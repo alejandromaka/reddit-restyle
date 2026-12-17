@@ -1,6 +1,6 @@
 {
   "name": "reddit-restyle",
-  "version": "0.3.17",
+  "version": "0.3.18",
   "private": true,
   "description": "old.reddit.com rebuilt for iPhone mini, as a Safari Web Extension installed from Xcode.",
   "type": "module",
