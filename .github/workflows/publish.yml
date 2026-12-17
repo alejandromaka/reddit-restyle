@@ -56,16 +56,14 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          # Bumps never race each other (the concurrency group above). If a merge
-          # lands between the fetch and the push, the push is refused and the bump
-          # is redone at once on the new main: no waiting.
-          for attempt in 1 2 3 4; do
-            git fetch origin main && git reset --hard origin/main
-            new=$(npm version ${{ steps.level.outputs.level }} --no-git-tag-version)
-            git commit -am "Version ${new#v} (${{ steps.level.outputs.level }})"
-            git push origin HEAD:main && exit 0
-          done
-          exit 1
+          # One push, no retries. Bumps run one at a time (the concurrency group
+          # above) and checkout took main as it is now, inside that group, so
+          # nothing else is bumping. If a merge lands in the seconds between
+          # checkout and push, the push is refused and this run fails, red: the
+          # run that merge started is queued behind this one and bumps from it.
+          new=$(npm version ${{ steps.level.outputs.level }} --no-git-tag-version)
+          git commit -am "Version ${new#v} (${{ steps.level.outputs.level }})"
+          git push origin HEAD:main
       - name: The commit to publish
         id: commit
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
