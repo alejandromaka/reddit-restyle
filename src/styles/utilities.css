@@ -28,6 +28,7 @@
   .rr-justify-items-start { justify-items: start; }
   .rr-justify-self-start { justify-self: start; }  /* someone's avatar: its own width */
   .rr-justify-between { justify-content: space-between; }
+  .rr-grid-cols-1 { grid-template-columns: minmax(0, 1fr); }  /* a post: its one column never wider than the screen */
   .rr-grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }  /* someone's numbers, in About */
   .rr-gap-1 { gap: var(--s1); }
   .rr-gap-2 { gap: var(--s2); }
