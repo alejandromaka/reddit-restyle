@@ -189,6 +189,12 @@ Pages on, with GitHub Actions as its source). The published copies carry
 `REDDIT_RESTYLE_SITE`) and a version ending in the workflow's run number, so
 each publish reads as newer to the Userscripts app.
 
+Don't change `version` in package.json by hand. After each merge the same
+workflow raises it and commits that to main before publishing: the patch
+number by default, the minor or major number when the merged PR has the
+`minor` or `major` label. Running Publish by hand doesn't bump. Pull after a
+merge before `npm run extension`, so the Safari extension gets the new version.
+
 ### How it works
 
 On the pages it owns, the script removes reddit's CSS and every reddit
