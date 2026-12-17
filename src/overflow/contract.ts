@@ -1,43 +1,13 @@
-/* A subreddit's rules, to report a post or comment by: /r/name/about/rules.json,
-   its own (each for posts, comments or both) and reddit's: site_rules_flow,
-   the steps reddit.com's report asks you through (else site_rules, a plain
-   list). reportFlow lays them out as reddit.com does: "Breaks r/name rules"
-   first (its rules, by the reason each reports, and Custom response), then
-   reddit's, each a reason or a question with more under it. */
+/* What a report can say: reddit.com's own report form
+   (www.reddit.com/svc/shreddit/report-form), fetched by the extension's
+   background page. */
 
-import { fetchJson } from '../core/http';
-
-// One of reddit's report steps, as rules.json gives it
-interface RedditStep {
-  reasonTextToShow: string;          // its name
-  reasonText?: string;               // what a report says ('' when it asks more)
-  nextStepHeader?: string;           // the question under it
-  nextStepReasons?: RedditStep[];
-  fileComplaint?: boolean;           // not a report: a form on reddit.com
-  complaintPrompt?: string;
-  complaintUrl?: string;             // its "(thing)": what's reported
-  complaintButtonText?: string;
-  canWriteNotes?: boolean;           // more to say, in your words
-  notesInputTitle?: string;
-  isAbuseOfReportButton?: boolean;   // a shorter note
-  canSpecifyUsernames?: boolean;     // who: its author
-}
-
-interface RedditRules {
-  rules: { short_name: string; violation_reason?: string; description?: string; kind: 'link' | 'comment' | 'all' }[];
-  site_rules: string[];
-  site_rules_flow?: RedditStep[];
-}
-
-export interface Rule {
-  label: string;                      // what a report by it says (its violation_reason, else its name), as reddit.com lists it
-  about: string;                      // what it means, in the moderators' words
-  on: 'post' | 'comment' | 'all';     // what it's for
-}
-
+// The report form: its steps and its own words around them
 export interface Rules {
-  subreddit: Rule[];
-  reddit: Step[];                     // reddit's report steps
+  steps: Step[];
+  intro: string;
+  help: { text: string; href?: string }[];   // "Not sure…", with its links
+  thanks: { title: string; text: string };
 }
 
 // What a report says: one of the subreddit's rules, your own words (Custom
@@ -59,48 +29,10 @@ export interface Step {
   complaint: { prompt: string; url: string; button: string } | null;
 }
 
-const ON = { link: 'post', comment: 'comment', all: 'all' } as const;
-
 const step = (label: string): Step => ({ label, about: '', question: null, next: [], reason: null, notes: null, complaint: null });
-
-function readStep(redditStep: RedditStep): Step {
-  const next = (redditStep.nextStepReasons ?? []).map(readStep);
-  const { complaintUrl, reasonText } = redditStep;
-  return {
-    ...step(redditStep.reasonTextToShow),
-    question: next.length ? redditStep.nextStepHeader || null : null,
-    next,
-    // a last step without reasonText still reports (by its name, as reddit.com would show it): else Submit could never be tapped
-    reason: !next.length && !redditStep.fileComplaint ? { kind: 'site', text: reasonText || redditStep.reasonTextToShow, usernames: Boolean(redditStep.canSpecifyUsernames) } : null,
-    notes: redditStep.canWriteNotes ? { title: redditStep.notesInputTitle || 'Additional information (optional)', limit: redditStep.isAbuseOfReportButton ? 250 : 2000 } : null,
-    complaint: redditStep.fileComplaint && complaintUrl
-      ? { prompt: redditStep.complaintPrompt ?? '', url: complaintUrl, button: redditStep.complaintButtonText || 'Continue' }
-      : null,
-  };
-}
-
-export const readRules = (answer: RedditRules): Rules => ({
-  subreddit: answer.rules.map((rule) => ({ label: rule.violation_reason || rule.short_name, about: rule.description ?? '', on: ON[rule.kind] })),
-  reddit: answer.site_rules_flow?.length
-    ? answer.site_rules_flow.map(readStep)
-    : answer.site_rules.map((rule) => ({ ...step(rule), reason: { kind: 'site', text: rule, usernames: false } })),
-});
 
 // The longest reason reddit takes (r2's VLength): Custom response's limit too
 export const REASON_LIMIT = 100;
-
-// The report's first choices, as reddit.com's: the subreddit's rules for it
-// (behind "Breaks r/name rules", a list with no question over it, Custom
-// response last), then reddit's
-export function reportFlow(rules: Rules, thing: { kind: 'post' | 'comment'; subreddit: string }): Step[] {
-  const own = rules.subreddit.filter(({ on }) => on === 'all' || on === thing.kind);
-  const custom: Step = { ...step('Custom response'), reason: { kind: 'other', text: '', usernames: false }, notes: { title: 'Custom response', limit: REASON_LIMIT } };
-  const breaks: Step = {
-    ...step(`Breaks r/${thing.subreddit} rules`),
-    next: [...own.map((rule) => ({ ...step(rule.label), about: rule.about, reason: { kind: 'rule' as const, text: rule.label, usernames: false } })), custom],
-  };
-  return own.length ? [breaks, ...rules.reddit] : rules.reddit;
-}
 
 // The steps chosen so far (by place in each list), each with its choices
 export function stepsAt(flow: Step[], trail: number[]) {
@@ -118,6 +50,73 @@ export function stepsAt(flow: Step[], trail: number[]) {
 // A form's address on reddit.com, for what's reported
 export const complaintUrl = (url: string, id: string) => url.replace(/\(thing\)|%28thing%29/gi, id);
 
-export const rulesUrl = (subreddit: string) => `/r/${subreddit}/about/rules.json?raw_json=1`;
+const words = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-export const fetchRules = async (subreddit: string) => readRules(await fetchJson<RedditRules>(rulesUrl(subreddit)));
+// The report form's HTML: each reason by its next action (options, submit,
+// url, subreddit_rules), and its words. Throws on anything missing
+export function readReportForm(html: string): Rules {
+  const page = new DOMParser().parseFromString(html, 'text/html');
+  const templates = [...page.querySelectorAll('template')];
+  const template = (slot: string | null) => (slot ? templates.find((each) => each.getAttribute('slot') === slot)?.content ?? null : null);
+  const site = (text: string): Step['reason'] => ({ kind: 'site', text: text.slice(0, REASON_LIMIT), usernames: false });
+  const link = (url: string | null) => (url && /^https:\/\//.test(url) ? { prompt: '', url, button: 'Submit' } : null);
+  const first = template('REPORT_REASONS') ?? page;
+  const steps = [...first.querySelectorAll<HTMLButtonElement>('button[name="REPORT_REASONS"]')].flatMap((button): Step[] => {
+    const label = words(button);
+    if (!label) return [];
+    const about = button.dataset.description?.trim() ?? '';
+    const action = button.getAttribute('data-nextaction');
+    const under = template(button.getAttribute('data-next-step'));
+    if (action === 'url') {
+      const complaint = link(button.getAttribute('data-ref'));
+      return complaint ? [{ ...step(label), about, complaint }] : [];
+    }
+    if ((action === 'options' || action === 'subreddit_rules') && under) {
+      const rules = action === 'subreddit_rules';
+      const next = [...under.querySelectorAll('faceplate-radio-input')].flatMap((radio): Step[] => {
+        const choice = words(radio);
+        const then = radio.getAttribute('data-nextaction');
+        if (!choice) return [];
+        if (then === 'url') {
+          const complaint = link(radio.getAttribute('data-ref'));
+          return complaint ? [{ ...step(choice), complaint }] : [];
+        }
+        if (rules && radio.getAttribute('value') === 'customResponse') {
+          return [{ ...step(choice), reason: { kind: 'other', text: '', usernames: false }, notes: { title: words(under.querySelector('free-textbox [slot="label"]')) || choice, limit: REASON_LIMIT } }];
+        }
+        return [{ ...step(choice), reason: rules ? { kind: 'rule', text: choice, usernames: false } : site(`${label}: ${choice}`) }];
+      });
+      if (!next.length) return [];
+      return [{ ...step(label), about, question: rules ? null : words(under.querySelector('.text-18')) || null, next }];
+    }
+    // submit, or a flow of reddit.com's own: a reason by its name
+    return [{ ...step(label), about, reason: site(label) }];
+  });
+  const missing = (what: string) => { throw new Error(`reddit.com’s report form has no ${what}`); };
+  if (!steps.length) missing('reasons');
+  const intro = words(first.querySelector('policy-options > div > span')) || missing('intro');
+  const info = first.querySelector('svg[icon-name="info"]')?.closest('div')?.parentElement?.querySelector(':scope > span') ?? missing('help line');
+  const help = [...info.childNodes].flatMap((node) => {
+    const text = (node.textContent ?? '').replace(/\s+/g, ' ');
+    if (!text.trim()) return [];
+    return node instanceof Element && node.tagName === 'A' ? [{ text: text.trim(), href: node.getAttribute('href') ?? missing('help link') }] : [{ text }];
+  });
+  const success = template('SUCCESS') ?? missing('thanks');
+  const thanks = {
+    title: words(success.querySelector('[data-testid="main-title"]')) || missing('thanks title'),
+    text: words(success.querySelector('[data-testid="main-title-message"]')) || missing('thanks text'),
+  };
+  return { steps, intro, help, thanks };
+}
+
+// The report form for a thing; fails, with why, if it doesn't come
+interface ExtensionRuntime { sendMessage: (message: unknown) => Promise<unknown> }
+
+export async function fetchRules(thing: { id: string; kind: 'post' | 'comment'; subreddit: string }): Promise<Rules> {
+  const runtime = (globalThis as { browser?: { runtime?: ExtensionRuntime } }).browser?.runtime;
+  if (typeof runtime?.sendMessage !== 'function') throw new Error('Reporting needs the Safari extension (it reads reddit.com’s report form)');
+  const permalink = thing.kind === 'post' ? `/r/${thing.subreddit}/comments/${thing.id.replace(/^t3_/, '')}/` : null;
+  const answer = (await runtime.sendMessage({ type: 'report-form', thingId: thing.id, permalink })) as { html?: string; error?: string } | undefined;
+  if (!answer?.html) throw new Error(`reddit.com’s report form didn’t come: ${answer?.error ?? 'no answer from the extension'}`);
+  return readReportForm(answer.html);
+}

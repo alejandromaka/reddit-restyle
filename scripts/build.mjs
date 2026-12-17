@@ -57,9 +57,9 @@ const options = {
   define: await defines(),
 };
 
-// Manifest V3, nothing but a content script and network rules (no background
-// page, no popup, nothing stored but what the page keeps in old.reddit.com's
-// localStorage)
+// Manifest V3: a content script, network rules, and a background page that
+// fetches reddit.com's report form (no popup, nothing stored but what the page
+// keeps in old.reddit.com's localStorage)
 async function writeExtension() {
   await mkdir(`${DIR}/icons`, { recursive: true });
   const manifest = {
@@ -74,7 +74,9 @@ async function writeExtension() {
       run_at: 'document_start',
       all_frames: false,
     }],
+    background: { service_worker: 'background.js' },
     permissions: ['declarativeNetRequest'],
+    host_permissions: ['*://www.reddit.com/*'],
     declarative_net_request: { rule_resources: [{ id: 'blocker', enabled: true, path: 'rules.json' }] },
   };
   // declarativeNetRequest's rules need an id each
@@ -82,6 +84,7 @@ async function writeExtension() {
   const numbered = rules.map((rule, i) => ({ id: i + 1, priority: 1, ...rule }));
   await write(`${DIR}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
   await write(`${DIR}/rules.json`, `${JSON.stringify(numbered, null, 2)}\n`);
+  await write(`${DIR}/background.js`, await readFile('src/extension/background.js'));
   for (const size of ICON_SIZES) await write(`${DIR}/icons/${size}.png`, await readFile(`src/extension/icon-${size}.png`));
 }
 

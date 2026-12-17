@@ -3,14 +3,13 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setUpListing } from '../src/pages/listing';
 import type { Shell } from '../src/shell/blocker';
 
 const fixture = readFileSync(resolve(__dirname, 'fixtures/listing.json'), 'utf8');
 const subscriptions = readFileSync(resolve(__dirname, 'fixtures/subscriptions.json'), 'utf8');
 const about = readFileSync(resolve(__dirname, 'fixtures/about.json'), 'utf8');
-const rules = readFileSync(resolve(__dirname, 'fixtures/rules.json'), 'utf8');
 const filters = readFileSync(resolve(__dirname, 'fixtures/filters.json'), 'utf8');
 // reddit, from the fixtures: you (your modhash), what you do (taken), your
 // communities, a subreddit's about, the next page, a listing
@@ -19,7 +18,7 @@ const answer = (url: string) => new Response(
     : url.startsWith('/api/filter/') && !url.includes('/r/') ? filters
       : url === '/api/report' ? '{"json":{"errors":[]}}'
       : url.startsWith('/api/') || url === '/logout' ? '{}'
-      : url.startsWith('/subreddits/') ? subscriptions : url.includes('/about.json') ? about : url.includes('/about/rules.json') ? rules
+      : url.startsWith('/subreddits/') ? subscriptions : url.includes('/about.json') ? about
         : url.includes('after=') ? second : fixture,
 );
 const posted = (fetchMock: ReturnType<typeof vi.fn>, url: string) =>
@@ -54,6 +53,7 @@ describe('listing page', () => {
     vi.stubGlobal('fetch', fetchMock);
     setUpListing(shell);
   });
+  afterEach(() => vi.unstubAllGlobals());  // the extension, where a test gave one
 
   it('asks for the page’s JSON and draws its posts under where you are', async () => {
     expect(fetchMock.mock.calls[0]![0]).toBe('/r/pics/top/.json?t=week&raw_json=1&sr_detail=1&limit=25');
@@ -260,54 +260,34 @@ describe('listing page', () => {
   const reportButton = (label: string) => [...report().querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === label);
   const question = () => report().querySelector('h3')?.textContent ?? null;
 
-  it('reporting a post, as reddit.com: pills (its subreddit’s rules first), the chosen one beside Next; its rules, a list (Custom response last), Submit; thanks, block them there', async () => {
+  it('reporting without the Safari extension: the sheet says why (no fallback)', async () => {
     await vi.waitFor(() => expect(titles()).toHaveLength(7));
     more(0).click();
     inMenu('Report').click();
-    await vi.waitFor(() => expect(report().hasAttribute('inert')).toBe(false));
-    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/r/pics/about/rules.json?raw_json=1');
-    await vi.waitFor(() => expect(pills().map((b) => b.textContent)).toEqual(['Breaks r/pics rules', 'Harassment', 'Spam', 'Copyright violation']));
-    expect(report().querySelector('h2')!.textContent).toBe('Submit a report');
-    expect(report().textContent).toContain('Not sure if something is breaking the rules? Review the Reddit Rules & r/pics rules');
-    expect(report().querySelector('button[aria-label="Close"]')).not.toBeNull();
-    expect(reportButton('Next')!.disabled).toBe(true);  // nothing chosen
-    expect(reportButton('Submit')).toBeUndefined();
-    pills()[0]!.click();
-    await vi.waitFor(() => expect(reportButton('Next')!.disabled).toBe(false));
-    reportButton('Next')!.click();
-    // reddit.com's: no question over the rules, each by the reason it reports; Submit, not Next
-    await vi.waitFor(() => expect(radios().map((b) => b.textContent)).toEqual(['Screenshot', 'Incivility', 'Custom response']));
-    expect(question()).toBeNull();
-    expect(reportButton('Submit')!.disabled).toBe(true);
-    radios()[1]!.click();
-    report().querySelector<HTMLButtonElement>('button[aria-label="Back"]')!.click();  // and back again: still chosen
-    await vi.waitFor(() => expect(pills()[0]!.getAttribute('aria-pressed')).toBe('true'));
-    reportButton('Next')!.click();
-    await vi.waitFor(() => expect(radios()).toHaveLength(3));
-    radios()[1]!.click();
-    await vi.waitFor(() => expect(radios()[1]!.getAttribute('aria-checked')).toBe('true'));
-    expect(posted(fetchMock, '/api/report')).toEqual([]);  // nothing sent yet
-    reportButton('Submit')!.click();
-    await vi.waitFor(() => expect(posted(fetchMock, '/api/report')).toEqual([
-      { api_type: 'json', thing_id: 't3_1q2c001', sr_name: 'pics', reason: 'rule_reason_selected', rule_reason: 'Incivility', uh: 'MODHASH' },
-    ]));
-    await vi.waitFor(() => expect(report().textContent).toContain('reddit accepted the report'));
-    expect(report().querySelector('h2')!.textContent).toBe('Thanks for your report');
-    const block = pills().find((b) => b.textContent!.startsWith('Block u/'))!;
-    const author = block.querySelector('.rr-font-semibold')!.textContent!.replace('Block u/', '');
-    block.click();
-    await vi.waitFor(() => expect(posted(fetchMock, '/api/block_user')).toEqual([{ name: author, uh: 'MODHASH' }]));
+    await vi.waitFor(() => expect(report().textContent).toContain('Reporting needs the Safari extension'));
+    expect(pills()).toEqual([]);
   });
 
+  // reddit.com's report form (test/fixtures/report-form.html, as it came), through the extension
+  const withForm = () => {
+    const sendMessage = vi.fn(async () => ({ html: readFileSync(resolve(__dirname, 'fixtures/report-form.html'), 'utf8') }));
+    vi.stubGlobal('browser', { runtime: { sendMessage } });
+    return sendMessage;
+  };
+  const pill = (label: string) => pills().find((b) => b.textContent?.trim() === label)!;
+  const radio = (label: string) => radios().find((b) => b.textContent?.trim() === label)!;
+
   it('Custom response: your words (up to 100), Submit only once there are some; sent as reddit’s other reason', async () => {
+    withForm();
     await vi.waitFor(() => expect(titles()).toHaveLength(7));
     more(0).click();
     inMenu('Report').click();
-    await vi.waitFor(() => expect(pills()).toHaveLength(4));
-    pills()[0]!.click();
+    await vi.waitFor(() => expect(pill('Breaks r/cats rules')).toBeDefined());
+    pill('Breaks r/cats rules').click();
+    await vi.waitFor(() => expect(reportButton('Next')!.disabled).toBe(false));
     reportButton('Next')!.click();
-    await vi.waitFor(() => expect(radios()).toHaveLength(3));
-    radios()[2]!.click();
+    await vi.waitFor(() => expect(radio('Custom response')).toBeDefined());
+    radio('Custom response').click();
     await vi.waitFor(() => expect(report().querySelector('textarea')).not.toBeNull());
     const words = report().querySelector('textarea')!;
     expect(words.maxLength).toBe(100);
@@ -324,11 +304,12 @@ describe('listing page', () => {
   it('a report reddit refuses (or answers with anything but a report’s answer): why, by Submit, Try again; never “accepted”', async () => {
     let reply = '{"json":{"errors":[["RATELIMIT","you are doing that too much","ratelimit"]]}}';
     fetchMock.mockImplementation(async (url: string) => (url === '/api/report' ? new Response(reply) : answer(url)));
+    withForm();
     await vi.waitFor(() => expect(titles()).toHaveLength(7));
     more(0).click();
     inMenu('Report').click();
-    await vi.waitFor(() => expect(pills()).toHaveLength(4));
-    pills()[2]!.click();  // Spam: no question under it, so Submit beside it
+    await vi.waitFor(() => expect(pill('Hate')).toBeDefined());
+    pill('Hate').click();  // no question under it, so Submit beside it
     await vi.waitFor(() => expect(reportButton('Submit')).toBeDefined());
     expect(reportButton('Next')).toBeUndefined();
     reportButton('Submit')!.click();
@@ -343,30 +324,65 @@ describe('listing page', () => {
     expect(posted(fetchMock, '/api/report')).toHaveLength(3);
   });
 
-  it('reporting by reddit’s reasons: its question, a note where it asks, who it’s about; a form on reddit.com instead, where it says', async () => {
+  it('reporting by reddit’s reasons: its question, its choices; a form on reddit’s help site instead, where it says', async () => {
+    withForm();
     await vi.waitFor(() => expect(titles()).toHaveLength(7));
     more(0).click();
     inMenu('Report').click();
-    await vi.waitFor(() => expect(pills()).toHaveLength(4));
-    pills()[3]!.click();  // Copyright violation
-    await vi.waitFor(() => expect(report().querySelector('a[target="_blank"][href*="reddithelp"]')?.textContent).toBe('Go to the form'));
-    expect(report().querySelector<HTMLAnchorElement>('a[href*="reddithelp"]')!.href).toBe('https://www.reddithelp.com/hc/en-us/requests/new?ticket_form_id=73933&thing=t3_1q2c001');
+    await vi.waitFor(() => expect(pill('U.S. Take It Down Act')).toBeDefined());
+    pill('U.S. Take It Down Act').click();
+    await vi.waitFor(() => expect(report().querySelector<HTMLAnchorElement>('a[target="_blank"][href*="zendesk"]')!.href).toBe('https://reddit.zendesk.com/hc/en-us/requests/new?ticket_form_id=46148295367060'));
     expect(reportButton('Submit')).toBeUndefined();
-    pills()[1]!.click();  // Harassment
-    await vi.waitFor(() => expect(reportButton('Next')).toBeDefined());
+    pill('Harassment').click();
+    await vi.waitFor(() => expect(reportButton('Next')!.disabled).toBe(false));
     reportButton('Next')!.click();
-    await vi.waitFor(() => expect(question()).toBe('Who is being harassed?'));
+    await vi.waitFor(() => expect(question()).toBe('Who is the harassment towards?'));
     expect(report().querySelector('h2')!.textContent).toBe('Submit a report');
-    radios()[0]!.click();  // You: a note, on the same step
-    await vi.waitFor(() => expect(report().querySelector('textarea')).not.toBeNull());
-    const note = report().querySelector('textarea')!;
-    note.value = 'Again and again';
-    note.dispatchEvent(new Event('input', { bubbles: true }));
+    radio('You').click();
     await vi.waitFor(() => expect(reportButton('Submit')!.disabled).toBe(false));
     reportButton('Submit')!.click();
     await vi.waitFor(() => expect(posted(fetchMock, '/api/report')).toEqual([expect.objectContaining({
-      reason: 'site_reason_selected', site_reason: "It's targeted harassment at me", custom_text: 'Again and again', usernames: expect.any(String),
+      reason: 'site_reason_selected', site_reason: 'Harassment: You',
     })]));
+  });
+
+  it('with the Safari extension: reddit.com’s own report form (asked for through it), Spam’s question and its choices, the choice sent', async () => {
+    const form = readFileSync(resolve(__dirname, 'fixtures/report-form.html'), 'utf8');
+    const sendMessage = vi.fn(async () => ({ html: form }));
+    vi.stubGlobal('browser', { runtime: { sendMessage } });
+    try {
+      await vi.waitFor(() => expect(titles()).toHaveLength(7));
+      more(0).click();
+      inMenu('Report').click();
+      await vi.waitFor(() => expect(pills().map((b) => b.textContent)).toContain('Spam'));
+      expect(report().textContent).toContain('Not sure if something is breaking the rules? Review the Reddit Rules & r/cats rules');
+      expect(sendMessage).toHaveBeenCalledWith({ type: 'report-form', thingId: 't3_1q2c001', permalink: '/r/pics/comments/1q2c001/' });
+        pills().find((b) => b.textContent === 'Spam')!.click();
+      await vi.waitFor(() => expect(report().textContent).toContain('Repeated, unwanted, or unsolicited'));  // its meaning, as reddit.com shows it
+      reportButton('Next')!.click();
+      await vi.waitFor(() => expect(question()).toBe('What type of spam is this?'));
+      expect(radios().map((b) => b.textContent)).toHaveLength(6);
+      expect(reportButton('Submit')!.disabled).toBe(true);
+      radios().find((b) => b.textContent === 'Disruptive use of bots or AI')!.click();
+      await vi.waitFor(() => expect(reportButton('Submit')!.disabled).toBe(false));
+      reportButton('Submit')!.click();
+      await vi.waitFor(() => expect(posted(fetchMock, '/api/report')).toEqual([
+        { api_type: 'json', thing_id: 't3_1q2c001', sr_name: 'pics', reason: 'site_reason_selected', site_reason: 'Spam: Disruptive use of bots or AI', uh: 'MODHASH' },
+      ]));
+      await vi.waitFor(() => expect(report().textContent).toContain('Thanks again for your report'));  // reddit.com's thanks
+      expect(report().querySelector('h2')!.textContent).toBe('Thanks for your report');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('the extension’s form doesn’t come: the sheet shows the error, no fallback', async () => {
+    vi.stubGlobal('browser', { runtime: { sendMessage: vi.fn(async () => ({ error: '/svc/shreddit/report-form: 403' })) } });
+    await vi.waitFor(() => expect(titles()).toHaveLength(7));
+    more(0).click();
+    inMenu('Report').click();
+    await vi.waitFor(() => expect(report().textContent).toContain('reddit.com’s report form didn’t come: /svc/shreddit/report-form: 403'));
+    expect(pills()).toEqual([]);
   });
 
   it('top: its span, a dropdown on the week as the address says, each option an address', async () => {
