@@ -1,14 +1,10 @@
 # On every merge to main, first raises package.json's version (patch, or
 # minor/major when the merged PR has that label) and commits it to main, then
-# publishes that commit. The bump is pushed with the workflow's own token, which
-# GitHub never lets start another run, so it can't loop. A run started by hand
-# (Actions → Publish → Run workflow) only publishes, with no bump.
-#
-# Publishes the restyle to GitHub Pages on every push to main (or by hand):
-# reddit-restyle.user.js and reddit-blocker.user.js, each with its update URL
-# and a version one run newer, and an index.html linking them. The Userscripts
-# app offers the update in its popup; it installs only when you tap Update.
-# Pages must be on, with GitHub Actions as its source (Settings → Pages).
+# checks that commit: typecheck, tests, and the Safari extension's build. The
+# bump is pushed with the workflow's own token, which GitHub never lets start
+# another run, so it can't loop. A run started by hand (Actions → Publish →
+# Run workflow) only checks, with no bump. Nothing is published anywhere: the
+# extension is built on the Mac (npm run extension) and installed from Xcode.
 name: Publish
 
 on:
@@ -68,19 +64,11 @@ jobs:
         id: commit
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  publish:
+  check:
     needs: bump
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: true
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,13 +80,4 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run bundle
-      - name: The published files
-        run: |
-          mkdir site
-          cp dist/reddit-restyle.user.js dist/reddit-blocker.user.js dist/index.html site/
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-      - id: deploy
-        uses: actions/deploy-pages@v5
+      - run: npm run extension
