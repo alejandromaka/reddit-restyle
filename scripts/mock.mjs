@@ -13,7 +13,7 @@
 // test/fixtures/thread.json (more comments: more.json, a comment's page; your comment:
 // posted.json, with your words), every profile test/fixtures/user.json and
 // user-listing.json, every subreddit's about test/fixtures/about.json (under
-// its own name) and its rules rules.json, your communities
+// its own name), your communities
 // test/fixtures/subscriptions.json, your r/all filters filters.json, what you
 // do (vote, join, leave, hide, report, block, filter, log out) is taken and printed, and every image is a placeholder. A
 // page we don't draw stays the bare old reddit page, as on the phone.
@@ -123,7 +123,6 @@ async function answer(route) {
     if (url.pathname === '/subreddits/mine/subscriber.json') return json(await fixture('subscriptions'));
     const subreddit = url.pathname.match(/^\/r\/([^/]+)\/about\.json$/)?.[1];
     if (subreddit) return json(await about(subreddit));
-    if (/^\/r\/[^/]+\/about\/rules\.json$/.test(url.pathname)) return json(await fixture('rules'));
     if (/^\/user\/[^/]+\/about\.json$/.test(url.pathname)) return json(await fixture('user'));
     if (url.pathname.startsWith('/user/') && url.pathname.endsWith('.json')) return json(await fixture('user-listing'));
     if (url.pathname.includes('/comments/') && url.pathname.endsWith('.json')) return json(await fixture('thread'));

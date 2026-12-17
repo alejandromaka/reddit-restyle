@@ -5,43 +5,10 @@
    Safari extension's background page (src/extension/background.js): the page
    is old.reddit.com, and www.reddit.com doesn't answer it across sites.
    Without the extension, or if the form doesn't come, reporting fails and the
-   sheet says why: no fallback. (readRules, rules.json's shape, is no longer
-   fetched; only the tests still use it.) */
+   sheet says why: no fallback. */
 
-
-// One of reddit's report steps, as rules.json gives it
-interface RedditStep {
-  reasonTextToShow: string;          // its name
-  reasonText?: string;               // what a report says ('' when it asks more)
-  nextStepHeader?: string;           // the question under it
-  nextStepReasons?: RedditStep[];
-  fileComplaint?: boolean;           // not a report: a form on reddit.com
-  complaintPrompt?: string;
-  complaintUrl?: string;             // its "(thing)": what's reported
-  complaintButtonText?: string;
-  canWriteNotes?: boolean;           // more to say, in your words
-  notesInputTitle?: string;
-  isAbuseOfReportButton?: boolean;   // a shorter note
-  canSpecifyUsernames?: boolean;     // who: its author
-}
-
-interface RedditRules {
-  rules: { short_name: string; violation_reason?: string; description?: string; kind: 'link' | 'comment' | 'all' }[];
-  site_rules: string[];
-  site_rules_flow?: RedditStep[];
-}
-
-export interface Rule {
-  label: string;                      // what a report by it says (its violation_reason, else its name), as reddit.com lists it
-  about: string;                      // what it means, in the moderators' words
-  on: 'post' | 'comment' | 'all';     // what it's for
-}
-
-export interface Rules {
-  subreddit: Rule[];
-  reddit: Step[];                     // reddit's report steps
-  form?: Step[];                      // reddit.com's report, whole (its first step: these); else the two above
-}
+// What a report can say: reddit.com's report form, its first step
+export type Rules = Step[];
 
 // What a report says: one of the subreddit's rules, your own words (Custom
 // response), or one of reddit's reasons (and a note, and who it's about, where reddit asks)
@@ -62,49 +29,10 @@ export interface Step {
   complaint: { prompt: string; url: string; button: string } | null;
 }
 
-const ON = { link: 'post', comment: 'comment', all: 'all' } as const;
-
 const step = (label: string): Step => ({ label, about: '', question: null, next: [], reason: null, notes: null, complaint: null });
-
-function readStep(redditStep: RedditStep): Step {
-  const next = (redditStep.nextStepReasons ?? []).map(readStep);
-  const { complaintUrl, reasonText } = redditStep;
-  return {
-    ...step(redditStep.reasonTextToShow),
-    question: next.length ? redditStep.nextStepHeader || null : null,
-    next,
-    // a last step without reasonText still reports (by its name, as reddit.com would show it): else Submit could never be tapped
-    reason: !next.length && !redditStep.fileComplaint ? { kind: 'site', text: reasonText || redditStep.reasonTextToShow, usernames: Boolean(redditStep.canSpecifyUsernames) } : null,
-    notes: redditStep.canWriteNotes ? { title: redditStep.notesInputTitle || 'Additional information (optional)', limit: redditStep.isAbuseOfReportButton ? 250 : 2000 } : null,
-    complaint: redditStep.fileComplaint && complaintUrl
-      ? { prompt: redditStep.complaintPrompt ?? '', url: complaintUrl, button: redditStep.complaintButtonText || 'Continue' }
-      : null,
-  };
-}
-
-export const readRules = (answer: RedditRules): Rules => ({
-  subreddit: answer.rules.map((rule) => ({ label: rule.violation_reason || rule.short_name, about: rule.description ?? '', on: ON[rule.kind] })),
-  reddit: answer.site_rules_flow?.length
-    ? answer.site_rules_flow.map(readStep)
-    : answer.site_rules.map((rule) => ({ ...step(rule), reason: { kind: 'site', text: rule, usernames: false } })),
-});
 
 // The longest reason reddit takes (r2's VLength): Custom response's limit too
 export const REASON_LIMIT = 100;
-
-// The report's first choices, as reddit.com's: the subreddit's rules for it
-// (behind "Breaks r/name rules", a list with no question over it, Custom
-// response last), then reddit's
-export function reportFlow(rules: Rules, thing: { kind: 'post' | 'comment'; subreddit: string }): Step[] {
-  if (rules.form?.length) return rules.form;
-  const own = rules.subreddit.filter(({ on }) => on === 'all' || on === thing.kind);
-  const custom: Step = { ...step('Custom response'), reason: { kind: 'other', text: '', usernames: false }, notes: { title: 'Custom response', limit: REASON_LIMIT } };
-  const breaks: Step = {
-    ...step(`Breaks r/${thing.subreddit} rules`),
-    next: [...own.map((rule) => ({ ...step(rule.label), about: rule.about, reason: { kind: 'rule' as const, text: rule.label, usernames: false } })), custom],
-  };
-  return own.length ? [breaks, ...rules.reddit] : rules.reddit;
-}
 
 // The steps chosen so far (by place in each list), each with its choices
 export function stepsAt(flow: Step[], trail: number[]) {
@@ -121,8 +49,6 @@ export function stepsAt(flow: Step[], trail: number[]) {
 
 // A form's address on reddit.com, for what's reported
 export const complaintUrl = (url: string, id: string) => url.replace(/\(thing\)|%28thing%29/gi, id);
-
-
 
 const words = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -186,5 +112,5 @@ export async function fetchRules(thing: { id: string; kind: 'post' | 'comment'; 
   if (!answer?.html) throw new Error(`reddit.com’s report form didn’t come: ${answer?.error ?? 'no answer from the extension'}`);
   const form = readReportForm(answer.html);
   if (!form.length) throw new Error('reddit.com’s report form came with no reasons in it');
-  return { subreddit: [], reddit: [], form };
+  return form;
 }

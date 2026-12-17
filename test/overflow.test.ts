@@ -1,58 +1,16 @@
 // @vitest-environment jsdom
-/* A post's or comment's "…": the menu, hiding, reporting, blocking (its state), and a
-   subreddit's rules (test/fixtures/rules.json: written by hand in reddit's format) */
+/* A post's or comment's "…": the menu, hiding, reporting, blocking (its state), and
+   reddit.com's report form (test/fixtures/report-form.html, as it came) */
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { complaintUrl, readReportForm, readRules, reportFlow, stepsAt } from '../src/overflow/contract';
+import { complaintUrl, readReportForm, stepsAt } from '../src/overflow/contract';
 import { commentThing, initialOverflow, isBlocked, overflowReducer, postThing, siteBlock, siteOf, type OverflowAction, type OverflowState } from '../src/overflow/state';
 
-const answer = JSON.parse(readFileSync(resolve(__dirname, 'fixtures/rules.json'), 'utf8'));
 const post = { id: 't3_a', kind: 'post' as const, subreddit: 'pics', author: 'someone', domain: null, hidden: false };
 const at = { top: 100, right: 16 };
 const run = (...actions: OverflowAction[]) => actions.reduce<OverflowState>(overflowReducer, initialOverflow());
-
-describe('readRules', () => {
-  it('the subreddit’s, each for posts, comments or both, and reddit’s report steps (questions, notes, forms on reddit.com)', () => {
-    const rules = readRules(answer);
-    expect(rules.subreddit).toEqual([
-      { label: 'Screenshot', about: 'Screenshots go in r/screenshots.', on: 'post' },  // as reddit.com lists them: by the reason each reports
-      { label: 'Incivility', about: 'No insults.', on: 'all' },
-      { label: 'No spoilers in comments', about: '', on: 'comment' },
-    ]);
-    const [harassment, spam, copyright] = rules.reddit;
-    expect(harassment).toMatchObject({ label: 'Harassment', question: 'Who is being harassed?', reason: null });
-    expect(harassment!.next.map((step) => [step.label, step.reason, step.notes])).toEqual([
-      ['You', { kind: 'site', text: "It's targeted harassment at me", usernames: true }, { title: 'Additional information (optional)', limit: 2000 }],
-      ['Someone else', { kind: 'site', text: "It's targeted harassment at someone else", usernames: true }, null],
-    ]);
-    expect(spam).toMatchObject({ label: 'Spam', question: null, next: [], reason: { kind: 'site', text: 'This is spam', usernames: false } });
-    expect(copyright).toMatchObject({ reason: null, complaint: { prompt: 'Copyright reports go through a form on reddit.com.', button: 'Go to the form' } });
-    expect(complaintUrl(copyright!.complaint!.url, 't3_a')).toBe('https://www.reddithelp.com/hc/en-us/requests/new?ticket_form_id=73933&thing=t3_a');
-  });
-
-  it('no steps from reddit: its plain list, each a reason', () => {
-    expect(readRules({ ...answer, site_rules_flow: [] }).reddit.map((step) => [step.label, step.reason?.text])).toEqual([
-      ['Spam', 'Spam'], ['Personal and confidential information', 'Personal and confidential information'], ['Threatening, harassing, or inciting violence', 'Threatening, harassing, or inciting violence'],
-    ]);
-  });
-
-  it('the report’s first step: "Breaks r/name rules" (the rules for it, behind it, no question; Custom response last), then reddit’s; a step’s choices by the trail', () => {
-    const rules = readRules(answer);
-    const flow = reportFlow(rules, { kind: 'comment', subreddit: 'pics' });
-    expect(flow.map((step) => step.label)).toEqual(['Breaks r/pics rules', 'Harassment', 'Spam', 'Copyright violation']);
-    expect(flow[0]!.question).toBeNull();
-    expect(flow[0]!.next.map((step) => [step.label, step.reason, step.notes])).toEqual([
-      ['Incivility', { kind: 'rule', text: 'Incivility', usernames: false }, null],
-      ['No spoilers in comments', { kind: 'rule', text: 'No spoilers in comments', usernames: false }, null],
-      ['Custom response', { kind: 'other', text: '', usernames: false }, { title: 'Custom response', limit: 100 }],
-    ]);
-    expect(stepsAt(flow, [1]).steps.map((step) => step.label)).toEqual(['Harassment']);
-    expect(stepsAt(flow, [1]).choices.map((step) => step.label)).toEqual(['You', 'Someone else']);
-    expect(reportFlow({ subreddit: [], reddit: rules.reddit }, { kind: 'post', subreddit: 'x' })[0]!.label).toBe('Harassment');  // no rules: no "Breaks"
-  });
-});
 
 describe('readReportForm (reddit.com’s report form: test/fixtures/report-form.html, as it came)', () => {
   const flow = readReportForm(readFileSync(resolve(__dirname, 'fixtures/report-form.html'), 'utf8'));
@@ -98,8 +56,11 @@ describe('readReportForm (reddit.com’s report form: test/fixtures/report-form.
     expect(breaks.next.at(-1)).toMatchObject({ label: 'Custom response', reason: { kind: 'other' }, notes: { title: 'Report Description', limit: 100 } });
   });
 
-  it('used whole where it came; not a form: nothing', () => {
-    expect(reportFlow({ subreddit: [], reddit: [], form: flow }, { kind: 'post', subreddit: 'cats' })).toBe(flow);
+  it('a step’s choices by the trail; a form’s address for the thing; not a form: nothing', () => {
+    const harassment = flow.indexOf(named('Harassment'));
+    expect(stepsAt(flow, [harassment]).steps.map((step) => step.label)).toEqual(['Harassment']);
+    expect(stepsAt(flow, [harassment]).choices.map((step) => step.label)).toEqual(['You', 'Someone else']);
+    expect(complaintUrl('https://example.com/?thing=(thing)', 't3_a')).toBe('https://example.com/?thing=t3_a');
     expect(readReportForm('<p>not a form</p>')).toEqual([]);
   });
 });

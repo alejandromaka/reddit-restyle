@@ -10,7 +10,6 @@ import type { Shell } from '../src/shell/blocker';
 const fixture = readFileSync(resolve(__dirname, 'fixtures/listing.json'), 'utf8');
 const subscriptions = readFileSync(resolve(__dirname, 'fixtures/subscriptions.json'), 'utf8');
 const about = readFileSync(resolve(__dirname, 'fixtures/about.json'), 'utf8');
-const rules = readFileSync(resolve(__dirname, 'fixtures/rules.json'), 'utf8');
 const filters = readFileSync(resolve(__dirname, 'fixtures/filters.json'), 'utf8');
 // reddit, from the fixtures: you (your modhash), what you do (taken), your
 // communities, a subreddit's about, the next page, a listing
@@ -19,7 +18,7 @@ const answer = (url: string) => new Response(
     : url.startsWith('/api/filter/') && !url.includes('/r/') ? filters
       : url === '/api/report' ? '{"json":{"errors":[]}}'
       : url.startsWith('/api/') || url === '/logout' ? '{}'
-      : url.startsWith('/subreddits/') ? subscriptions : url.includes('/about.json') ? about : url.includes('/about/rules.json') ? rules
+      : url.startsWith('/subreddits/') ? subscriptions : url.includes('/about.json') ? about
         : url.includes('after=') ? second : fixture,
 );
 const posted = (fetchMock: ReturnType<typeof vi.fn>, url: string) =>
@@ -261,13 +260,12 @@ describe('listing page', () => {
   const reportButton = (label: string) => [...report().querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === label);
   const question = () => report().querySelector('h3')?.textContent ?? null;
 
-  it('reporting without the Safari extension: no rules.json to fall back on, the sheet says why', async () => {
+  it('reporting without the Safari extension: the sheet says why (no fallback)', async () => {
     await vi.waitFor(() => expect(titles()).toHaveLength(7));
     more(0).click();
     inMenu('Report').click();
     await vi.waitFor(() => expect(report().textContent).toContain('Reporting needs the Safari extension'));
     expect(pills()).toEqual([]);
-    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/r/pics/about/rules.json?raw_json=1');
   });
 
   // reddit.com's report form (test/fixtures/report-form.html, as it came), through the extension
@@ -358,8 +356,7 @@ describe('listing page', () => {
       inMenu('Report').click();
       await vi.waitFor(() => expect(pills().map((b) => b.textContent)).toContain('Spam'));
       expect(sendMessage).toHaveBeenCalledWith({ type: 'report-form', thingId: 't3_1q2c001', permalink: '/r/pics/comments/1q2c001/' });
-      expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/r/pics/about/rules.json?raw_json=1');
-      pills().find((b) => b.textContent === 'Spam')!.click();
+        pills().find((b) => b.textContent === 'Spam')!.click();
       await vi.waitFor(() => expect(report().textContent).toContain('Repeated, unwanted, or unsolicited'));  // its meaning, as reddit.com shows it
       reportButton('Next')!.click();
       await vi.waitFor(() => expect(question()).toBe('What type of spam is this?'));
@@ -383,7 +380,6 @@ describe('listing page', () => {
     inMenu('Report').click();
     await vi.waitFor(() => expect(report().textContent).toContain('reddit.com’s report form didn’t come: /svc/shreddit/report-form: 403'));
     expect(pills()).toEqual([]);
-    expect(fetchMock.mock.calls.map(([url]) => url)).not.toContain('/r/pics/about/rules.json?raw_json=1');
   });
 
   it('top: its span, a dropdown on the week as the address says, each option an address', async () => {

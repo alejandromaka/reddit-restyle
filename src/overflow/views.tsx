@@ -15,7 +15,7 @@ import { Sheet } from '../components/sheet';
 import { cx, ui } from '../components/ui';
 import type { Load } from '../core/store';
 import type { ChromeState } from '../nav/chrome';
-import { complaintUrl, reportFlow, stepsAt, type ReportReason, type Rules, type Step } from './contract';
+import { complaintUrl, stepsAt, type ReportReason, type Rules, type Step } from './contract';
 import { isBlocked, rulesKey, siteBlock, type OverflowAction, type OverflowState, type Spot, type Thing } from './state';
 
 // "…": the page's menu for it, under it
@@ -346,7 +346,7 @@ function ReportForm({ report, rules, blockable, blocked, dispatch }: ReportFormP
       </div>
     );
   }
-  const { steps, choices } = stepsAt(reportFlow(rules.data, thing), trail);
+  const { steps, choices } = stepsAt(rules.data, trail);
   const asking = steps.at(-1);  // the step whose question this is (none: the first)
   const chosen = choice === null ? null : choices[choice] ?? null;
   const reason: ReportReason | null = !chosen?.reason
