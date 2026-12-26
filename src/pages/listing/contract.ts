@@ -52,7 +52,7 @@ export interface RedditPost {
   media_metadata?: Record<string, RedditMedia>;
   crosspost_parent_list?: RedditPost[];  // a crosspost: the post it shares
   sr_detail?: { community_icon?: string; icon_img?: string };
-  secure_media?: { reddit_video?: RedditVideo } | null;  // a video reddit hosts: HLS (Safari plays it, with sound)
+  secure_media?: { reddit_video?: RedditVideo } | null;  // a video reddit hosts: HLS, with sound
   selftext_html?: string | null;  // its text, rendered
   locked?: boolean;
   archived?: boolean;
