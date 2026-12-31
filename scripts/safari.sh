@@ -47,7 +47,7 @@ fi
 
 # The app's iPhone screen: Apple's template says "You can turn on … in
 # Settings" whether or not it's on (it can't tell on iOS). Say what's true.
-MAIN='safari/Reddit Restyle/Shared (App)/Resources/Main.html'
+MAIN='safari/Reddit Restyle/Shared (App)/Resources/Base.lproj/Main.html'
 must_match 'You can turn on .* extension in Settings\.' "$MAIN"
 sed -i '' 's|You can turn on .* extension in Settings\.|Reddit Restyle is installed. If old.reddit.com isn\&rsquo;t restyled: Settings → Apps → Safari → Extensions → Reddit Restyle, on, and allow old.reddit.com.|' "$MAIN"
 
