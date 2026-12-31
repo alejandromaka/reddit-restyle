@@ -7,6 +7,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setUpListing } from '../src/pages/listing';
 import type { Shell } from '../src/shell/blocker';
 
+const hlsSources = vi.hoisted(() => [] as string[]);
+vi.mock('hls.js', () => ({
+  default: class {
+    static Events = {};
+    static isSupported = () => true;
+    on() {}
+    loadSource(url: string) { hlsSources.push(url); }
+    attachMedia() {}
+    startLoad() {}
+    destroy() {}
+  },
+}));
+
 const fixture = readFileSync(resolve(__dirname, 'fixtures/listing.json'), 'utf8');
 const subscriptions = readFileSync(resolve(__dirname, 'fixtures/subscriptions.json'), 'utf8');
 const about = readFileSync(resolve(__dirname, 'fixtures/about.json'), 'utf8');
@@ -27,8 +40,6 @@ const second = JSON.stringify({ kind: 'Listing', data: { after: null, before: 't
   { kind: 't3', data: { ...JSON.parse(fixture).data.children[2].data, name: 't3_next', title: 'From the next page' } },
 ] } });
 
-// Safari's: it plays reddit's HLS itself (Brave's: test/hls.test.ts)
-HTMLMediaElement.prototype.canPlayType = () => 'maybe';
 
 const shell: Shell = {
   page: 'listing',
@@ -67,7 +78,8 @@ describe('listing page', () => {
     expect(document.querySelector('article img')!.getAttribute('src')).toBe('https://preview.redd.it/abc123.jpeg?width=640&s=c');
     expect([...document.querySelectorAll('article span')].map((s) => s.textContent)).toEqual(expect.arrayContaining(['Pinned', 'Announcement', 'NSFW', '1/2']));
     const video = document.querySelector('article video')!;
-    expect([video.getAttribute('src'), video.getAttribute('preload'), video.hasAttribute('controls')]).toEqual(['https://v.redd.it/vid005/HLSPlaylist.m3u8?a=1', 'none', true]);
+    expect([video.getAttribute('src'), video.getAttribute('preload'), video.hasAttribute('controls')]).toEqual([null, 'none', true]);
+    await vi.waitFor(() => expect(hlsSources).toContain('https://v.redd.it/vid005/HLSPlaylist.m3u8?a=1'));
     expect(document.querySelector('article')!.textContent).toContain('Please read the rules before posting.');
   });
 

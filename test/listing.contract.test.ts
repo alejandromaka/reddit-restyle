@@ -51,7 +51,7 @@ describe('readListing', () => {
     expect(pinned!.subredditIcon).toBeNull();
   });
 
-  it('a video reddit hosts: it plays (HLS: Safari, with sound), its poster first', () => {
+  it('a video reddit hosts: it plays (HLS, with sound), its poster first', () => {
     expect(video).toMatchObject({ link: null, media: { kind: 'video', url: 'https://v.redd.it/vid005/HLSPlaylist.m3u8?a=1', loop: false, poster: { url: 'https://external-preview.redd.it/vid005.png?width=640&s=c', width: 640, height: 360 } } });
   });
 
