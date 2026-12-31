@@ -28,13 +28,28 @@ xcrun "$TOOL" dist/safari-extension \
   --bundle-identifier "$ID" \
   --swift --no-open --force
 
-# iOS 16 and up: Xcode otherwise targets only the newest iOS
-find safari -name project.pbxproj -exec sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/' {} +
+# Stops the script when the pattern isn't in the file (or there's no file)
+must_match() {
+  grep -Eq "$1" "$2" || { echo "safari: '$1' not found in $2" >&2; exit 1; }
+}
+
+# iOS 16 and up: Xcode otherwise targets only the newest iOS. The project file
+# is project.pbxproj or, from Xcode 27, project.xcproj.
+PROJECT='safari/Reddit Restyle/Reddit Restyle.xcodeproj'
+PBX="$PROJECT/project.pbxproj"
+[ -f "$PBX" ] || PBX="$PROJECT/project.xcproj"
+must_match 'IPHONEOS_DEPLOYMENT_TARGET' "$PBX"
+sed -E -i '' 's/(IPHONEOS_DEPLOYMENT_TARGET[" =:]*)[0-9.]+/\116.0/g' "$PBX"
+if grep -E 'IPHONEOS_DEPLOYMENT_TARGET[" =:]*[0-9.]+' "$PBX" | grep -Ev 'IPHONEOS_DEPLOYMENT_TARGET[" =:]*16\.0([^0-9.]|$)'; then
+  echo "safari: an iOS target other than 16.0 is left (above)" >&2
+  exit 1
+fi
 
 # The app's iPhone screen: Apple's template says "You can turn on … in
 # Settings" whether or not it's on (it can't tell on iOS). Say what's true.
-find safari -path '*Shared (App)/Resources/Main.html' -exec sed -i '' \
-  's|You can turn on .* extension in Settings\.|Reddit Restyle is installed. If old.reddit.com isn\&rsquo;t restyled: Settings → Apps → Safari → Extensions → Reddit Restyle, on, and allow old.reddit.com.|' {} +
+MAIN='safari/Reddit Restyle/Shared (App)/Resources/Base.lproj/Main.html'
+must_match 'You can turn on .* extension in Settings\.' "$MAIN"
+sed -i '' 's|You can turn on .* extension in Settings\.|Reddit Restyle is installed. If old.reddit.com isn\&rsquo;t restyled: Settings → Apps → Safari → Extensions → Reddit Restyle, on, and allow old.reddit.com.|' "$MAIN"
 
 echo "safari: project in safari/ (bundle id $ID). Opening Xcode."
-open safari/*/*.xcodeproj 2>/dev/null || open safari/*.xcodeproj
+open "$PROJECT"
