@@ -84,7 +84,7 @@ nothing that sends something is marked Works until it's been tried.
 | Vote | Untested live | `POST /api/vote` |
 | Comment, reply | Fixed in 0.3.4, untested live (reddit's answer has no body or author: they come from what you sent) | `POST /api/comment` |
 | Hide, unhide a post | Untested live | `POST /api/hide`, `/api/unhide` |
-| Report, as reddit.com's: pills for what's happening (the chosen one's name beside Next or Submit), then its question as a list (a subreddit's rules by the reason each reports, and Custom response), a note where reddit asks, Submit; reddit's answer shown: accepted, or why not; block them after | Untested live | `/r/name/about/rules.json`, `POST /api/report` |
+| Report, as reddit.com's: pills for what's happening (the chosen one's name and meaning beside Next or Submit), then its question as a list (Spam's types, a subreddit's rules, Custom response…), Submit; reddit's answer shown: accepted, or why not; block them after. Read from reddit.com's own report form; if it doesn't come, the sheet shows the error | Untested live | `www.reddit.com/svc/shreddit/report-form` (extension), `POST /api/report` |
 | Block, unblock someone | Untested live | `POST /api/block_user`, `/api/unfriend` |
 | Block a site (this device only) | Works | none: reddit keeps no such list |
 | Mute words: posts with one in their title or text don't show (this device only) | Works | none: on the page |
@@ -126,7 +126,7 @@ Once:
 6. Run (⌘R). The first time, on the iPhone: Settings → General → VPN &
    Device Management → trust your Apple ID.
 7. Settings → Apps → Safari → Extensions → Reddit Restyle: on, and allow
-   old.reddit.com.
+   old.reddit.com and www.reddit.com (for the report form).
 8. Open old.reddit.com.
 
 ## Every 7 days
@@ -146,6 +146,8 @@ npm run extension
 ```
 
 then, with the iPhone plugged in, ⌘R in Xcode. That also renews the 7 days.
+If the extension gained a file, run `npm run safari` once instead, so the
+Xcode project carries it, and set the Team again.
 
 ## Privacy
 
@@ -170,8 +172,8 @@ npm run screenshots # the README's pictures (docs/screenshots/), on the mock; af
 ```
 
 The build writes dist/safari-extension/: manifest.json (Manifest V3),
-content.js (src/main.ts bundled, carrying its own stylesheet), rules.json
-(src/blocker.json, numbered) and the icons. The Xcode project points at that
+content.js (src/main.ts bundled, carrying its own stylesheet), background.js
+(fetches the report form), rules.json (src/blocker.json, numbered) and the icons. The Xcode project points at that
 folder, so after `npm run extension` a Run in Xcode installs the new build.
 
 Every push to main runs .github/workflows/publish.yml: it bumps the version

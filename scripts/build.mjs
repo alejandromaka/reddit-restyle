@@ -60,13 +60,16 @@ async function writeExtension() {
       run_at: 'document_start',
       all_frames: false,
     }],
+    background: { service_worker: 'background.js' },
     permissions: ['declarativeNetRequest'],
+    host_permissions: ['*://www.reddit.com/*'],
     declarative_net_request: { rule_resources: [{ id: 'blocker', enabled: true, path: 'rules.json' }] },
   };
   const rules = JSON.parse(await readFile('src/blocker.json', 'utf8'));
   const numbered = rules.map((rule, i) => ({ id: i + 1, priority: 1, ...rule }));
   await write(`${DIR}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
   await write(`${DIR}/rules.json`, `${JSON.stringify(numbered, null, 2)}\n`);
+  await write(`${DIR}/background.js`, await readFile('src/extension/background.js'));
   for (const size of ICON_SIZES) await write(`${DIR}/icons/${size}.png`, await readFile(`src/extension/icon-${size}.png`));
 }
 

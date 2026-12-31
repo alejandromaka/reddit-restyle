@@ -6,6 +6,18 @@ import { render } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Media } from '../src/pages/listing/contract';
 
+vi.mock('hls.js', () => ({
+  default: class {
+    static Events = {};
+    static isSupported = () => true;
+    on() {}
+    loadSource() {}
+    attachMedia() {}
+    startLoad() {}
+    destroy() {}
+  },
+}));
+
 const video: Media = {
   kind: 'video', url: 'https://v.redd.it/v/HLSPlaylist.m3u8', poster: null, loop: false,
   stream: { fallback: 'https://v.redd.it/v/DASH_720.mp4' },
@@ -14,7 +26,6 @@ const video: Media = {
 async function show(search: string) {
   vi.resetModules();
   history.replaceState(null, '', `/r/videos/${search}`);
-  HTMLMediaElement.prototype.canPlayType = () => 'maybe';  // Safari: plays HLS itself
   const { MediaView } = await import('../src/pages/listing/views/media');
   render(<MediaView media={video} />, document.body);
   await new Promise((done) => setTimeout(done, 100));  // its effects: the log listening
@@ -37,7 +48,7 @@ describe('the video log', () => {
     element.dispatchEvent(new Event('waiting'));
     const log = await vi.waitFor(() => document.querySelector('pre') ?? Promise.reject(new Error('no log')));
     await vi.waitFor(() => expect(log.textContent!.split('\n')).toHaveLength(3));
-    expect(log.textContent).toMatch(/^stream via Safari\n0\.0s play .*\n\d\.\ds waiting /);
+    expect(log.textContent).toMatch(/^stream via hls.js\n0\.0s play .*\n\d\.\ds waiting /);
     render(null, document.body);
     await show('');
     expect(localStorage.getItem('reddit-restyle:video-log')).toBe('true');

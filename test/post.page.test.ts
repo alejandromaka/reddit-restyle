@@ -100,6 +100,8 @@ describe('a post’s page', () => {
   });
 
   it('"…": the post’s, Hide, Report and Block its author (a text post: no site); a comment’s, Report and Block (reddit hides posts only), by the post’s subreddit’s rules', async () => {
+    const sendMessage = vi.fn(async () => ({ html: readFileSync(resolve(__dirname, 'fixtures/report-form.html'), 'utf8') }));
+    vi.stubGlobal('browser', { runtime: { sendMessage } });
     const menu = () => document.querySelector('[role="dialog"][aria-label="More options"]')!;
     const items = () => [...menu().querySelectorAll('button')].map((b) => b.textContent).filter(Boolean);  // not the scrim's
     main().querySelector<HTMLButtonElement>('article button[aria-label="More options"]')!.click();  // the post's, first
@@ -108,7 +110,7 @@ describe('a post’s page', () => {
     await vi.waitFor(() => expect(items()).toEqual(['Report', 'Block u/early_riser']));
     [...menu().querySelectorAll('button')].find((b) => b.textContent === 'Report')!.click();
     await vi.waitFor(() => expect(document.querySelector('[role="dialog"][aria-label="Report"]')!.textContent).toContain('Submit a report'));
-    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/r/pics/about/rules.json?raw_json=1');
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'report-form', thingId: expect.stringMatching(/^t1_/), permalink: null });  // the comment's, by the post's subreddit
   });
 
   it('blocking a comment’s author: asked first; sent; their comments folded, Blocked; unblocked from the "…", again open', async () => {

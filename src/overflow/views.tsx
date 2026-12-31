@@ -15,8 +15,8 @@ import { Sheet } from '../components/sheet';
 import { cx, ui } from '../components/ui';
 import type { Load } from '../core/store';
 import type { ChromeState } from '../nav/chrome';
-import { complaintUrl, reportFlow, stepsAt, type ReportReason, type Rules, type Step } from './contract';
-import { isBlocked, siteBlock, type OverflowAction, type OverflowState, type Spot, type Thing } from './state';
+import { complaintUrl, stepsAt, type ReportReason, type Rules, type Step } from './contract';
+import { isBlocked, rulesKey, siteBlock, type OverflowAction, type OverflowState, type Spot, type Thing } from './state';
 
 // "…": the page's menu for it, under it
 export function MoreButton({ onOpen }: { onOpen: (at: Spot) => void }) {
@@ -82,7 +82,7 @@ export function Overflow({ state, dispatch, onFilter }: OverflowProps) {
   const form = () => report && (
     <ReportForm
       report={report}
-      rules={state.rules[report.thing.subreddit] ?? { status: 'loading' }}
+      rules={state.rules[rulesKey(report.thing)] ?? { status: 'loading' }}
       blockable={canBlock(report.thing.author, state.me.status === 'loaded' ? state.me.data.name : null)}
       blocked={isBlocked(state, report.thing.author)}
       dispatch={dispatch}
@@ -296,13 +296,13 @@ function ReportHeader({ title, back, dispatch }: { title: string; back: boolean;
 function ReportForm({ report, rules, blockable, blocked, dispatch }: ReportFormProps) {
   const { thing, trail, choice, notes, status, error } = report;
   const stop = (event: Event) => event.stopPropagation();
-  if (status === 'sent') {
+  if (status === 'sent' && rules.status === 'loaded') {
     return (
       <div
         class="rr-grid rr-gap-4 rr-px-4"
         onClick={stop}
       >
-        <ReportHeader title="Thanks for your report" back={false} dispatch={dispatch} />
+        <ReportHeader title={rules.data.thanks.title} back={false} dispatch={dispatch} />
         <p
           class="rr-flex rr-items-center rr-gap-2 rr-font-semibold rr-text-tags-moderator-content"
           role="status"
@@ -310,7 +310,7 @@ function ReportForm({ report, rules, blockable, blocked, dispatch }: ReportFormP
           <Icon name="check" />
           reddit accepted the report
         </p>
-        <p class="rr-text-neutral-content-weak">Thanks for looking out for yourself and your fellow redditors.</p>
+        <p class="rr-text-neutral-content-weak">{rules.data.thanks.text}</p>
         {blockable && (
           <button
             type="button"
@@ -346,7 +346,7 @@ function ReportForm({ report, rules, blockable, blocked, dispatch }: ReportFormP
       </div>
     );
   }
-  const { steps, choices } = stepsAt(reportFlow(rules.data, thing), trail);
+  const { steps, choices } = stepsAt(rules.data.steps, trail);
   const asking = steps.at(-1);  // the step whose question this is (none: the first)
   const chosen = choice === null ? null : choices[choice] ?? null;
   const reason: ReportReason | null = !chosen?.reason
@@ -397,7 +397,7 @@ function ReportForm({ report, rules, blockable, blocked, dispatch }: ReportFormP
       <ReportHeader title="Submit a report" back={Boolean(asking)} dispatch={dispatch} />
       {asking
         ? asking.question && <h3 class="rr-text-lg rr-font-semibold">{asking.question}</h3>
-        : <p>Thanks for looking out for yourself and your fellow redditors by reporting things that break the rules. Let us know what’s happening, and we’ll look into it.</p>}
+        : <p>{rules.data.intro}</p>}
       {asking
         ? <Choices choices={choices} chosen={choice} dispatch={dispatch} />
         : <Pills choices={choices} chosen={choice} dispatch={dispatch} />}
@@ -405,24 +405,16 @@ function ReportForm({ report, rules, blockable, blocked, dispatch }: ReportFormP
         <p class="rr-flex rr-items-start rr-gap-3 rr-p-4 rr-rounded-media rr-bg-neutral-background-weak rr-text-neutral-content-weak">
           <Icon name="info" large />
           <span>
-            Not sure if something is breaking the rules? Review the{' '}
-            <a
-              class="rr-font-semibold rr-text-neutral-content-strong"
-              href="https://redditinc.com/policies/reddit-rules"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Reddit Rules
-            </a>
-            {' & '}
-            <a
-              class="rr-text-a-default"
-              href={`https://www.reddit.com/r/${thing.subreddit}/about/rules`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              r/{thing.subreddit} rules
-            </a>
+            {rules.data.help.map((part) => (part.href ? (
+              <a
+                class="rr-font-semibold rr-text-a-default"
+                href={part.href}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {part.text}
+              </a>
+            ) : part.text))}
           </span>
         </p>
       )}

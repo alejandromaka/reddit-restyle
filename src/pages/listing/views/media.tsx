@@ -8,7 +8,7 @@
    played, and it plays muted if you muted the last one (core/sound). */
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { attachHls, playsHls } from '../../../core/hls';
+import { attachHls } from '../../../core/hls';
 import { isMuted, rememberSound } from '../../../core/sound';
 import { useVideoLog, videoLogOn } from '../../../core/videolog';
 import { Icon } from '../../../components/icon';
@@ -46,9 +46,8 @@ export function MediaView({ media }: { media: Media }) {
 
 type VideoMedia = Extract<Media, { kind: 'video' }>;
 
-// A video: plays where it is. An HLS stream where the browser can't play
-// HLS (Chrome, Brave): through hls.js (core/hls). If the stream can't be had
-// (reddit answers some with 403), its MP4 instead, playing on from the tap;
+// A video: plays where it is; reddit's own stream through hls.js (core/hls).
+// If the stream can't be had (reddit answers some with 403), its MP4 instead, playing on from the tap;
 // if that can't either, says so rather than spinning
 function Video({ video }: { video: VideoMedia }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -57,7 +56,7 @@ function Video({ video }: { video: VideoMedia }) {
   const fallback = video.stream?.fallback;
   const [onFallback, setOnFallback] = useState(false);
   const [failed, setFailed] = useState(false);
-  const viaHlsJs = Boolean(video.stream) && !onFallback && !playsHls();
+  const viaHlsJs = Boolean(video.stream) && !onFallback;
   const src = onFallback ? fallback! : viaHlsJs ? undefined : video.url;
   const retry = () => {
     if (fallback && !onFallback && fallback !== video.url) setOnFallback(true);
@@ -99,7 +98,7 @@ function Video({ video }: { video: VideoMedia }) {
       )}
       {videoLogOn() && log.length > 0 && (
         <pre class="rr-py-2 rr-text-xs rr-whitespace-pre-wrap rr-text-neutral-content-weak">
-          {`${onFallback ? 'MP4, no sound' : viaHlsJs ? 'stream via hls.js' : 'stream via Safari'}\n${log.join('\n')}`}
+          {`${onFallback ? 'MP4, no sound' : viaHlsJs ? 'stream via hls.js' : 'MP4'}\n${log.join('\n')}`}
         </pre>
       )}
     </div>

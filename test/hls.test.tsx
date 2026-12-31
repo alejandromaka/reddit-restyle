@@ -1,96 +1,84 @@
 // @vitest-environment jsdom
-/* Reddit's videos where the browser can't play HLS (Chrome, Brave): hls.js,
-   fetched once and checked by its hash; its MP4 if hls.js can't load */
+/* Reddit's videos: through hls.js, at one quality; its MP4 if the stream
+   can't be had */
 
 import { render } from 'preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Media } from '../src/pages/listing/contract';
-import type { MediaView as View } from '../src/pages/listing/views/media';
+import { MediaView } from '../src/pages/listing/views/media';
+
+type Listener = (event: string, data: never) => void;
+const hls = vi.hoisted(() => ({
+  supported: true,
+  instances: [] as { config: unknown; listeners: Record<string, Listener>; startLevel: number; loadLevel: number; loadSource: ReturnType<typeof vi.fn>; attachMedia: ReturnType<typeof vi.fn>; startLoad: ReturnType<typeof vi.fn>; destroy: ReturnType<typeof vi.fn> }[],
+}));
+vi.mock('hls.js', () => {
+  class Hls {
+    static Events = { MANIFEST_PARSED: 'hlsManifestParsed', ERROR: 'hlsError' };
+    static isSupported = () => hls.supported;
+    listeners: Record<string, Listener> = {};
+    startLevel = -1;
+    loadLevel = -1;
+    loadSource = vi.fn();
+    attachMedia = vi.fn();
+    startLoad = vi.fn();
+    destroy = vi.fn();
+    constructor(public config: unknown) { hls.instances.push(this); }
+    on(name: string, listener: Listener) { this.listeners[name] = listener; }
+  }
+  return { default: Hls };
+});
 
 const video: Media = {
   kind: 'video', url: 'https://v.redd.it/v/HLSPlaylist.m3u8', poster: null, loop: false,
   stream: { fallback: 'https://v.redd.it/v/DASH_720.mp4' },
 };
-const hlsScript = () => document.querySelector<HTMLScriptElement>('script[src*="hls.js"]');
-// Its first: hls.js is fetched once per page, so each test gets a fresh one
-let MediaView: typeof View;
-const findScript = () => vi.waitFor(() => hlsScript() ?? Promise.reject(new Error('no hls.js yet')));
+const element = () => document.querySelector('video')!;
+const player = () => vi.waitFor(() => hls.instances[0] ?? Promise.reject(new Error('no hls.js yet')));
 
-describe('a reddit video on Brave', () => {
-  beforeEach(async () => {
-    vi.resetModules();
-    ({ MediaView } = await import('../src/pages/listing/views/media'));
+describe('a reddit video', () => {
+  beforeEach(() => {
+    hls.supported = true;
+    hls.instances.length = 0;
+    HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve());
   });
+  afterEach(() => render(null, document.body));
 
-  afterEach(() => {
-    render(null, document.body);
-    document.head.replaceChildren();
-    delete (window as { Hls?: unknown }).Hls;
-  });
-
-  it('plays through hls.js: fetched pinned and hashed, the stream loaded only once played', async () => {
-    HTMLMediaElement.prototype.canPlayType = () => '';
-    const hls = { loadSource: vi.fn(), attachMedia: vi.fn(), startLoad: vi.fn(), destroy: vi.fn(), on: vi.fn() };
-    const Hls = Object.assign(vi.fn(function () { return hls; }), { isSupported: () => true });
+  it('plays through hls.js, the stream loaded only once played', async () => {
     render(<MediaView media={video} />, document.body);
-    const script = await findScript();
-    expect([script.src, script.integrity.startsWith('sha384-'), script.crossOrigin, script.dataset.restyle])
-      .toEqual(['https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js', true, 'anonymous', '']);
-    (window as { Hls?: unknown }).Hls = Hls;
-    script.onload!(new Event('load'));
-    const element = document.querySelector('video')!;
-    await vi.waitFor(() => expect(hls.attachMedia).toHaveBeenCalledWith(element));
-    expect(Hls).toHaveBeenCalledWith({ autoStartLoad: false });
-    expect(hls.loadSource).toHaveBeenCalledWith(video.url);
-    expect(element.hasAttribute('src')).toBe(false);
-    expect(hls.startLoad).not.toHaveBeenCalled();
-    element.dispatchEvent(new Event('play'));
-    expect(hls.startLoad).toHaveBeenCalled();
+    const one = await player();
+    expect(one.config).toEqual({ autoStartLoad: false });
+    expect(one.loadSource).toHaveBeenCalledWith(video.url);
+    expect(one.attachMedia).toHaveBeenCalledWith(element());
+    expect(element().hasAttribute('src')).toBe(false);
+    expect(one.startLoad).not.toHaveBeenCalled();
+    element().dispatchEvent(new Event('play'));
+    expect(one.startLoad).toHaveBeenCalled();
   });
 
-  it('plays its MP4 when hls.js can’t load', async () => {
-    HTMLMediaElement.prototype.canPlayType = () => '';
+  it('plays only its best quality, from the start', async () => {
     render(<MediaView media={video} />, document.body);
-    (await findScript()).onerror!(new Event('error'));
-    await vi.waitFor(() => expect(document.querySelector('video')!.getAttribute('src')).toBe('https://v.redd.it/v/DASH_720.mp4'));
-  });
-
-  it('Chromium says it plays HLS, and gets hls.js all the same', async () => {
-    HTMLMediaElement.prototype.canPlayType = () => 'maybe';
-    Object.defineProperty(navigator, 'userAgentData', { value: {}, configurable: true });
-    try {
-      render(<MediaView media={video} />, document.body);
-      expect(await findScript()).toBeTruthy();
-    } finally {
-      delete (navigator as { userAgentData?: unknown }).userAgentData;
-    }
+    const one = await player();
+    one.listeners.hlsManifestParsed!('hlsManifestParsed', { levels: [{ bitrate: 918962 }, { bitrate: 209274 }, { bitrate: 532776 }, { bitrate: 1855599 }, { bitrate: 469413 }] } as never);
+    expect([one.startLevel, one.loadLevel]).toEqual([3, 3]);
   });
 
   it('the stream refused (a 403): its MP4 in its place, playing on', async () => {
-    HTMLMediaElement.prototype.canPlayType = () => '';
-    const listeners: Record<string, (event: string, data: { fatal: boolean }) => void> = {};
-    const hls = { loadSource: vi.fn(), attachMedia: vi.fn(), startLoad: vi.fn(), destroy: vi.fn(), on: vi.fn((name: string, listener: never) => { listeners[name] = listener; }) };
-    (window as { Hls?: unknown }).Hls = Object.assign(vi.fn(function () { return hls; }), { isSupported: () => true });
-    const play = vi.fn(() => Promise.resolve());
-    HTMLMediaElement.prototype.play = play;
     render(<MediaView media={video} />, document.body);
-    (await findScript()).onload!(new Event('load'));
-    await vi.waitFor(() => expect(listeners.hlsError).toBeTruthy());
-    listeners.hlsError!('hlsError', { fatal: false });  // hls.js gets over it itself
-    expect(document.querySelector('video')!.hasAttribute('src')).toBe(false);
-    listeners.hlsError!('hlsError', { fatal: true });
-    await vi.waitFor(() => expect(document.querySelector('video')!.getAttribute('src')).toBe('https://v.redd.it/v/DASH_720.mp4'));
-    expect(hls.destroy).toHaveBeenCalled();
-    expect(play).toHaveBeenCalled();
+    const one = await player();
+    one.listeners.hlsError!('hlsError', { fatal: false } as never);  // hls.js gets over it itself
+    expect(element().hasAttribute('src')).toBe(false);
+    one.listeners.hlsError!('hlsError', { fatal: true } as never);
+    await vi.waitFor(() => expect(element().getAttribute('src')).toBe('https://v.redd.it/v/DASH_720.mp4'));
+    expect(one.destroy).toHaveBeenCalled();
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
   });
 
-  it('Safari: the stream refused, its MP4; that refused too, says so', async () => {
-    HTMLMediaElement.prototype.canPlayType = () => 'maybe';
-    HTMLMediaElement.prototype.play = () => Promise.resolve();
+  it('hls.js can’t play here: its MP4; that refused too, says so', async () => {
+    hls.supported = false;
     render(<MediaView media={video} />, document.body);
-    const element = () => document.querySelector('video')!;
-    element().dispatchEvent(new Event('error'));
     await vi.waitFor(() => expect(element().getAttribute('src')).toBe('https://v.redd.it/v/DASH_720.mp4'));
+    expect(hls.instances).toHaveLength(0);
     expect(document.body.textContent).not.toContain('can’t be played');
     element().dispatchEvent(new Event('error'));
     await vi.waitFor(() => expect(document.body.textContent).toContain('can’t be played'));
@@ -102,13 +90,5 @@ describe('a reddit video on Brave', () => {
     document.querySelector('button')!.click();
     await vi.waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe('https://www.redgifs.com/ifr/abc'));
     expect(document.querySelector('iframe')!.style.aspectRatio).toBe('360 / 640');
-  });
-
-  it('Safari plays the stream itself: no hls.js', async () => {
-    HTMLMediaElement.prototype.canPlayType = () => 'maybe';
-    render(<MediaView media={video} />, document.body);
-    expect(document.querySelector('video')!.getAttribute('src')).toBe(video.url);
-    await new Promise((done) => setTimeout(done, 50));
-    expect(hlsScript()).toBeNull();
   });
 });
