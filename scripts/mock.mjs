@@ -7,7 +7,7 @@
 // The build goes in the page itself, first in <head> (WebKit won't let a
 // test browser answer a synchronous request, so the script can't fetch it at
 // document start). Nothing reaches reddit: every old.reddit.com page is a bare
-// old reddit page (its own scripts and CSS refused, as the extension's network rules do),
+// old reddit page (its own scripts and CSS refused),
 // every listing is test/fixtures/listing.json (its next page, after=: the
 // same posts under new ids, the last page), every post's page
 // test/fixtures/thread.json (more comments: more.json, a comment's page; your comment:
@@ -48,8 +48,7 @@ if (!existsSync(JS)) {
 // Old reddit's page, as far as the restyle cares: its head's own CSS and
 // script (refused below), and some markup for ours to replace. Its charset in
 // the page itself: Playwright's WebKit ignores the one in a fulfilled header
-// MOCK_REDDIT_INIT=file: old reddit's reddit-init.js (saved from the real page), run before ours, as
-// when the network rules miss it
+// MOCK_REDDIT_INIT=file: old reddit's reddit-init.js, run before ours
 const REDDIT_INIT = process.env.MOCK_REDDIT_INIT ? (await readFile(process.env.MOCK_REDDIT_INIT, 'utf8')).replace(/<\/script/gi, '<\\/script') : null;
 const oldReddit = (js) => `<!DOCTYPE html><html><head><meta charset="utf-8">${REDDIT_INIT ? `<script>${REDDIT_INIT}</script>` : ''}<script>${js}</script>
 <title>reddit: the front page of the internet</title>

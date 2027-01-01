@@ -1,10 +1,5 @@
-# On every merge to main, first raises package.json's version (patch, or
-# minor/major when the merged PR has that label) and commits it to main, then
-# checks that commit: typecheck, tests, and the Safari extension's build. The
-# bump is pushed with the workflow's own token, which GitHub never lets start
-# another run, so it can't loop. A run started by hand (Actions → Publish →
-# Run workflow) only checks, with no bump. Nothing is published anywhere: the
-# extension is built on the Mac (npm run extension) and installed from Xcode.
+# After each merge: bump package.json's version (patch, or the PR's minor/major
+# label), then typecheck, test and build the extension.
 name: Publish
 
 on:
