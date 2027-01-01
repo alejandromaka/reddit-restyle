@@ -1,6 +1,6 @@
 # After each merge: bump package.json's version (patch, or the PR's minor/major
 # label), then typecheck, test and build the extension.
-name: Publish
+name: After merge
 
 on:
   push:
@@ -51,7 +51,7 @@ jobs:
           new=$(npm version ${{ steps.level.outputs.level }} --no-git-tag-version)
           git commit -am "Version ${new#v} (${{ steps.level.outputs.level }})"
           git push origin HEAD:main
-      - name: The commit to publish
+      - name: The commit to check
         id: commit
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 

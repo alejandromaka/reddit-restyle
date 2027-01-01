@@ -176,14 +176,13 @@ content.js (src/main.ts bundled, carrying its own stylesheet), background.js
 (fetches the report form), rules.json (src/blocker.json, numbered) and the icons. The Xcode project points at that
 folder, so after `npm run extension` a Run in Xcode installs the new build.
 
-Every push to main runs .github/workflows/publish.yml: it bumps the version
-(below), then typechecks, tests and builds the extension. It publishes
-nothing.
+Every push to main runs .github/workflows/after-merge.yml: it bumps the
+version (below), then typechecks, tests and builds the extension.
 
 Don't change `version` in package.json by hand. After each merge the same
-workflow raises it and commits that to main before publishing: the patch
+workflow raises it and commits that to main before checking it: the patch
 number by default, the minor or major number when the merged PR has the
-`minor` or `major` label. Running Publish by hand doesn't bump. Pull after a
+`minor` or `major` label. Running it by hand (Actions → After merge) doesn't bump. Pull after a
 merge before `npm run extension`, so the extension gets the new version.
 
 ### How it works
